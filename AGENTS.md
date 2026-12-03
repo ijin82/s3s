@@ -5,8 +5,8 @@
 `s3s` is a Linux command-line tool for sharing files through an S3-compatible
 bucket. It configures credentials interactively or from a local `.env` file,
 uploads a file, prints a public link, copies that link to the clipboard, shows
-upload progress, lists the shared folder, and deletes objects after explicit
-confirmation.
+upload progress, lists the shared folder, retrieves links for existing files,
+and deletes objects after explicit confirmation.
 
 The tool is written in Go and is distributed as a single executable installed
 at `~/.local/bin/s3s`. The same executable provides `setup`, `install`, and
@@ -51,6 +51,8 @@ s3s list
 s3s ls                          # alias for list
 s3s delete [<number>|<name>] [--yes]
 s3s rm [<number>|<name>] [--yes] # alias for delete
+s3s link [<number>|<name>]
+s3s ln [<number>|<name>]        # alias for link
 s3s install [--from-env <path>]
 s3s uninstall [--yes]
 s3s config show
@@ -65,8 +67,8 @@ Behavior:
 
 - A bare existing path is an upload shortcut. Commands take precedence, so a
   file named `list` must be uploaded with `s3s up list`. Aliases are exact:
-  `up`, `ls`, `rm`, `v`, `h`. Keep full commands and aliases behaviorally
-  identical.
+  `up`, `ls`, `rm`, `ln`, `v`, `h`. Keep full commands and aliases
+  behaviorally identical.
 - `setup` interactively collects all six S3 settings, validates them, shows a
   masked summary, and stores them in Secret Service. It does not install the
   executable.
@@ -80,6 +82,9 @@ Behavior:
 - `delete` without an argument shows the numbered list and asks for a number or
   name. It always asks for confirmation before deleting unless `--yes` was
   passed explicitly. An empty answer cancels.
+- `link` resolves the public URL of an existing shared file by number or exact
+  name, prints it to stdout, and copies it to the clipboard. With no argument it
+  shows the numbered list and prompts. Clipboard failure is only a warning.
 - `install` validates credentials, stores them in Secret Service, and copies the
   current executable to `~/.local/bin/s3s` atomically. It prints a PATH hint and
   never modifies shell startup files. `--from-env` imports a local file instead
@@ -98,7 +103,7 @@ real clipboard.
 ```text
 cmd/s3s/                 main package; calls internal/cli.Run and sets exit code
 internal/cli/            argument parsing and command dispatch
-internal/app/            use cases: setup, upload, list, delete, install
+internal/app/            use cases: setup, upload, list, link, delete, install
 internal/config/         config model, .env import, validation, URL building
 internal/secrets/        Secret Service abstraction (zalando/go-keyring)
 internal/s3/             S3 client wrapper (AWS SDK for Go v2)
@@ -323,6 +328,8 @@ of truth for status. The stage order is:
 7. Installer and uninstaller.
 8. Documentation and end-to-end hardening.
 9. Command aliases and the bare-file upload shortcut.
+10. Public link retrieval for existing files.
+11. Version 1.0.0 release.
 
 Numbering in `DEV_PLAN.md` is authoritative; this list is only an overview. Do
 not mark a stage complete without its tests and a commit.
@@ -338,7 +345,9 @@ The project is done when:
   installs one executable in `~/.local/bin`.
 - Credentials are absent from disk and process arguments.
 - `s3s upload`, `s3s list`, and `s3s delete` work against the configured bucket.
-- Aliases `up`, `ls`, `rm`, `v`, `h`, and the bare-file upload shortcut work.
+- Aliases `up`, `ls`, `rm`, `ln`, `v`, `h`, and the bare-file upload shortcut
+  work.
+- `s3s link` retrieves and copies a public link for an existing file.
 - The uploaded link is printed and copied to the clipboard when a clipboard
   tool is available.
 - The shared folder is created automatically when missing.

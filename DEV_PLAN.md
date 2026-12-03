@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: complete.
-Progress: 10 of 10 stages complete.
+Progress: 11 of 12 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -338,6 +338,53 @@ Tests:
 
 Commit: `feat(cli): add command aliases and bare-file upload shortcut`.
 
+## Stage 10 — Public link retrieval
+
+Status: complete.
+
+- [x] Add `s3s link [<number>|<name>]`.
+- [x] Add `ln` as an alias for `link`.
+- [x] Show the numbered file list and prompt when no selector is supplied.
+- [x] Print only the public URL when a selector is supplied.
+- [x] Reuse the same number/name selection rules as delete.
+- [x] Copy the resolved link to the clipboard.
+- [x] Treat clipboard failure as a warning, not a command failure.
+- [x] Handle an empty share folder and cancellation without side effects.
+- [x] Show `link` and `ln` in help and documentation.
+
+Tests:
+
+- [x] Resolve a link by exact name.
+- [x] Resolve a link by number through the interactive prompt.
+- [x] Cancel an interactive selection without copying or printing a URL.
+- [x] Empty folder message.
+- [x] Invalid number and unknown name errors.
+- [x] Clipboard failure and missing clipboard adapter warnings.
+- [x] Storage, prompter, and configuration error paths.
+- [x] CLI direct selection and `ln` alias.
+- [x] CLI usage errors.
+
+Commit: `feat(link): retrieve public links for existing files`.
+
+## Stage 11 — Version 1.0.0 release
+
+Status: in progress.
+
+- [ ] Set the default build version to `1.0.0` in `buildinfo`.
+- [ ] Set the Makefile default `VERSION` to `1.0.0`.
+- [ ] Build and install the 1.0.0 binary.
+- [ ] Verify `s3s version` reports `1.0.0`.
+- [ ] Run the real-bucket link retrieval acceptance test.
+- [ ] Create the `v1.0.0` git tag.
+
+Tests:
+
+- [ ] The version test asserts `1.0.0`.
+- [ ] All quality gates pass.
+- [ ] Installed binary reports `1.0.0`.
+
+Commit: `chore(release): set version 1.0.0`.
+
 ## Definition of done
 
 - [x] A new user can build the binary and run it.
@@ -357,6 +404,7 @@ Commit: `feat(cli): add command aliases and bare-file upload shortcut`.
 - [x] All tests, `gofmt`, and `go vet` pass.
 - [x] Every feature has its own commit.
 - [x] Short aliases and the bare-file upload shortcut work.
+- [x] `s3s link` prints and copies a link for an existing shared file.
 
 ## Change log
 

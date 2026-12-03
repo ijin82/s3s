@@ -52,7 +52,7 @@ func TestHelp(t *testing.T) {
 			if !strings.Contains(stdout, "Usage: s3s") {
 				t.Fatalf("stdout = %q, want usage", stdout)
 			}
-			for _, alias := range []string{"upload, up", "list, ls", "delete, rm", "version, v", "help, h"} {
+			for _, alias := range []string{"upload, up", "list, ls", "delete, rm", "link, ln", "version, v", "help, h"} {
 				if !strings.Contains(stdout, alias) {
 					t.Errorf("usage missing alias %q", alias)
 				}
@@ -773,5 +773,72 @@ func TestListAndDeleteAliases(t *testing.T) {
 	}
 	if len(storage.deleted) != 1 || storage.deleted[0] != "s3s-share/a.txt" {
 		t.Fatalf("deleted = %#v", storage.deleted)
+	}
+}
+
+func TestLinkCommand(t *testing.T) {
+	storage := deleteStorage()
+	clip := &cliClipboard{}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"link", "1"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+		Clipboard:  clip,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	want := "https://s3.example.com/bucket/s3s-share/a.txt"
+	if strings.TrimSpace(stdout.String()) != want {
+		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+	}
+	if clip.text != want {
+		t.Fatalf("clipboard = %q, want %q", clip.text, want)
+	}
+}
+
+func TestLinkCommandInteractiveAndAlias(t *testing.T) {
+	storage := deleteStorage()
+	p := &setupPrompter{lines: []string{"b.txt"}}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"ln"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+		Clipboard:  &cliClipboard{},
+		Prompter:   p,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "b.txt") || !strings.Contains(stdout.String(), "/b.txt") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestLinkCommandUsageAndErrors(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{
+		{[]string{"link", "1", "2"}, 2},
+		{[]string{"link", "--bad"}, 2},
+		{[]string{"link", "-h"}, 0},
+	} {
+		var stderr bytes.Buffer
+		code := Run(context.Background(), tc.args, Deps{Stdout: io.Discard, Stderr: &stderr})
+		if code != tc.code {
+			t.Errorf("args %v: code = %d, want %d (stderr=%q)", tc.args, code, tc.code, stderr.String())
+		}
+	}
+	var stderr bytes.Buffer
+	code := Run(context.Background(), []string{"link", "1"}, Deps{
+		Stdout: io.Discard, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return &cliStorage{listErr: errors.New("list broke")}, nil },
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "list broke") {
+		t.Fatalf("link error: code=%d stderr=%q", code, stderr.String())
 	}
 }

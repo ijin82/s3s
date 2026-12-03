@@ -16,6 +16,7 @@ plaintext configuration file.
 - Upload progress on stderr and the public URL on stdout.
 - Clipboard support through `wl-copy`, `xclip`, or `xsel`.
 - Listing with file numbers, sizes, modification times, and totals.
+- Retrieving the public link of an already uploaded file by number or name.
 - Deletion by number or exact name with an explicit confirmation prompt.
 - Short aliases (`up`, `ls`, `rm`, `v`, `h`) and a bare-file upload shortcut.
 - Automatic creation of the shared folder marker when the prefix is empty.
@@ -113,6 +114,7 @@ only after validation and a final confirmation, so cancelling is safe.
 | `s3s up <file>` | `s3s upload <file>` |
 | `s3s ls` | `s3s list` |
 | `s3s rm` | `s3s delete` |
+| `s3s ln` | `s3s link` |
 | `s3s v` | `s3s version` |
 | `s3s h` | `s3s help` |
 
@@ -167,6 +169,34 @@ Total: 2 files, 2.4 MiB
 ```
 
 The folder marker itself is never shown.
+
+### Get a link again
+
+If the link was lost, resolve it again from the current share folder:
+
+```sh
+s3s link
+# or
+s3s ln
+```
+
+`link` prints the numbered list, asks for a number or exact name, then prints
+the public URL and copies it to the clipboard again.
+
+For direct selection:
+
+```sh
+s3s link 2
+s3s link photo.jpg
+s3s ln photo.jpg
+```
+
+The table is not printed when a number or name is supplied, so the command can
+be used safely in a script:
+
+```sh
+url=$(s3s link 2)
+```
 
 ### Delete a file
 

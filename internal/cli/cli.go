@@ -57,6 +57,8 @@ func Run(ctx context.Context, args []string, deps Deps) int {
 		return runList(ctx, args[1:], deps)
 	case "delete", "rm":
 		return runDelete(ctx, args[1:], deps)
+	case "link", "ln":
+		return runLink(ctx, args[1:], deps)
 	case "install":
 		return runInstall(ctx, args[1:], deps)
 	case "uninstall":
@@ -92,6 +94,7 @@ Commands:
   upload, up         Upload a file and print its public link
   list, ls           Show files in the share folder
   delete, rm         Delete a file after confirmation
+  link, ln           Print and copy the public link of a file
   install            Install the executable and configure credentials
   uninstall          Remove the executable and stored credentials
   config             Inspect the stored configuration
@@ -406,6 +409,66 @@ func runUninstall(ctx context.Context, args []string, deps Deps) int {
 			return 1
 		}
 		fmt.Fprintf(deps.Stderr, "s3s: uninstall failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runLink(ctx context.Context, args []string, deps Deps) int {
+	fs := flag.NewFlagSet("link", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(deps.Stderr, "Usage: s3s link [number|name]")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() > 1 {
+		fs.Usage()
+		return 2
+	}
+	if deps.Store == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: configuration store is not available")
+		return 1
+	}
+	cfg, err := deps.Store.Load(ctx)
+	if err != nil {
+		return printStoreError(deps, err)
+	}
+	if deps.NewStorage == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: storage is not available")
+		return 1
+	}
+	storage, err := deps.NewStorage(cfg)
+	if err != nil {
+		fmt.Fprintf(deps.Stderr, "s3s: %v\n", err)
+		return 1
+	}
+	prompter := deps.Prompter
+	if prompter == nil {
+		prompter = ui.NewTerminal(deps.Stdin, deps.Stdout)
+	}
+	selector := ""
+	if fs.NArg() == 1 {
+		selector = fs.Arg(0)
+	}
+	svc := app.Link{
+		Config:    cfg,
+		Storage:   storage,
+		Clipboard: deps.Clipboard,
+		Prompter:  prompter,
+		Out:       deps.Stdout,
+		ErrOut:    deps.Stderr,
+	}
+	if err := svc.Run(ctx, selector); err != nil {
+		if errors.Is(err, ui.ErrCanceled) {
+			fmt.Fprintln(deps.Stderr, "s3s: link canceled")
+			return 1
+		}
+		fmt.Fprintf(deps.Stderr, "s3s: link failed: %v\n", err)
 		return 1
 	}
 	return 0
