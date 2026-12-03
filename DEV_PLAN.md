@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
-Status: planning complete, implementation in progress.
-Progress: 8 of 9 stages complete.
+Status: complete.
+Progress: 9 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -273,51 +273,66 @@ Commit: `feat(install): add self-install and uninstall commands`.
 
 ## Stage 8 — Documentation and end-to-end hardening
 
-Status: not started.
+Status: complete.
 
-- [ ] Write an English README: prerequisites, build, setup, install, upload,
+- [x] Write an English README: prerequisites, build, setup, install, upload,
   list, delete, security model, troubleshooting, uninstall.
-- [ ] Document the Secret Service and clipboard requirements.
-- [ ] Document the credential replacement warning in `setup`.
-- [ ] Add an opt-in E2E test behind `S3S_E2E=1`.
-- [ ] E2E uses a unique prefix and cleans up every object it creates.
-- [ ] Run manual acceptance against the real endpoint.
-- [ ] File defects found during acceptance as separate fix commits.
+- [x] Document the Secret Service and clipboard requirements.
+- [x] Document the credential replacement warning in `setup`.
+- [x] Add an opt-in E2E test behind `S3S_E2E=1`.
+- [x] E2E uses a unique prefix and cleans up every object it creates.
+- [x] Run manual acceptance against the real endpoint.
+- [x] File defects found during acceptance as separate fix commits.
 
 Tests:
 
-- [ ] All quality gates pass.
-- [ ] E2E is skipped by default.
-- [ ] E2E passes with `S3S_E2E=1`.
-- [ ] README commands are copy-paste accurate.
+- [x] All quality gates pass.
+- [x] E2E is skipped by default.
+- [x] E2E passes with `S3S_E2E=1`.
+- [x] README commands are copy-paste accurate.
 
 Commits:
 
-- [ ] `docs: add English user guide and security notes`
-- [ ] `test(e2e): add opt-in S3 end-to-end coverage`
-- [ ] Separate `fix(...)` commits for acceptance defects.
+- [x] `docs: add English user guide and security notes`
+- [x] `test(e2e): add opt-in S3 end-to-end coverage`
+- [x] Separate `fix(...)` commits for acceptance defects:
+  `fix(clipboard): avoid waiting for forked clipboard helpers`,
+  `fix(progress): avoid duplicate final progress line`.
+
+Acceptance results (2026-12-03):
+
+- `S3S_E2E=1 go test ./internal/s3 -run TestE2E -v` passed against the real
+  bucket with a temporary prefix and cleanup.
+- Temporary-HOME install, `config show`, upload with progress, public link
+  fetch, list, confirmed delete, and uninstall passed.
+- Clipboard content was verified through `xclip`.
+- The real installation at `~/.local/bin/s3s` was verified with `config check`.
+- Clipboard and progress defects found during acceptance were fixed and
+  covered by regression tests.
 
 ## Definition of done
 
-- [ ] A new user can build the binary and run it.
-- [ ] `s3s setup` collects and validates all six settings.
-- [ ] Re-running setup warns before replacing credentials and can be cancelled
+- [x] A new user can build the binary and run it.
+- [x] `s3s setup` collects and validates all six settings.
+- [x] Re-running setup warns before replacing credentials and can be cancelled
   safely.
-- [ ] `s3s install --from-env .env` stores credentials in Secret Service and
+- [x] `s3s install --from-env .env` stores credentials in Secret Service and
   installs one executable in `~/.local/bin`.
-- [ ] Credentials are absent from disk and process arguments.
-- [ ] `s3s upload`, `s3s list`, and `s3s delete` work against the configured
+- [x] Credentials are absent from disk and process arguments.
+- [x] `s3s upload`, `s3s list`, and `s3s delete` work against the configured
   bucket.
-- [ ] Upload prints the public link and copies it to the clipboard when a
+- [x] Upload prints the public link and copies it to the clipboard when a
   clipboard tool is available.
-- [ ] The shared folder is created automatically when missing.
-- [ ] Deletion always requires explicit confirmation.
-- [ ] `s3s uninstall` removes the executable and stored credentials.
-- [ ] All tests, `gofmt`, and `go vet` pass.
-- [ ] Every feature has its own commit.
+- [x] The shared folder is created automatically when missing.
+- [x] Deletion always requires explicit confirmation.
+- [x] `s3s uninstall` removes the executable and stored credentials.
+- [x] All tests, `gofmt`, and `go vet` pass.
+- [x] Every feature has its own commit.
 
 ## Change log
 
 - 2026-12-03: Initial plan recorded.
 - 2026-12-03: Added Stage 2 interactive `setup` and credential replacement
   warning requirements.
+- 2026-12-03: Implementation complete; real-bucket acceptance passed; fixed
+  clipboard helper hang and duplicate final progress line.
