@@ -336,3 +336,4 @@ Acceptance results (2026-12-03):
   warning requirements.
 - 2026-12-03: Implementation complete; real-bucket acceptance passed; fixed
   clipboard helper hang and duplicate final progress line.
+- 2026-12-03: Hardened prompt handling when stdin/stdout are nil.
