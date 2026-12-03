@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fakeRunner struct {
@@ -98,5 +99,16 @@ func TestExecRunner(t *testing.T) {
 	err = (ExecRunner{}).Run(context.Background(), "s3s-command-that-does-not-exist", nil, strings.NewReader(""))
 	if err == nil {
 		t.Fatal("expected missing command error")
+	}
+}
+
+func TestExecRunnerDoesNotWaitForBackgroundChild(t *testing.T) {
+	start := time.Now()
+	err := (ExecRunner{}).Run(context.Background(), "sh", []string{"-c", "sleep 5 &"}, strings.NewReader("data"))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("Run waited for the background child: %s", elapsed)
 	}
 }

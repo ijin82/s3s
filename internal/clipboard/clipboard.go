@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 )
@@ -22,13 +23,42 @@ type Runner interface {
 type ExecRunner struct{}
 
 // Run executes name with args and feeds stdin.
+//
+// Clipboard utilities often fork a background process that keeps inherited
+// descriptors open. Using an io.Writer or io.Reader would make os/exec create a
+// pipe and wait for that child, hanging the caller. Temporary files keep the
+// descriptors detached from the parent's wait path.
 func (ExecRunner) Run(ctx context.Context, name string, args []string, stdin io.Reader) error {
+	stdinFile, err := os.CreateTemp("", "s3s-clipboard-in-*")
+	if err != nil {
+		return fmt.Errorf("create clipboard input: %w", err)
+	}
+	defer os.Remove(stdinFile.Name())
+	defer stdinFile.Close()
+	if _, err := io.Copy(stdinFile, stdin); err != nil {
+		return fmt.Errorf("prepare clipboard input: %w", err)
+	}
+	if _, err := stdinFile.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("rewind clipboard input: %w", err)
+	}
+
+	stderrFile, err := os.CreateTemp("", "s3s-clipboard-err-*")
+	if err != nil {
+		return fmt.Errorf("create clipboard error capture: %w", err)
+	}
+	defer os.Remove(stderrFile.Name())
+	defer stderrFile.Close()
+
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Stdin = stdin
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
+	cmd.Stdin = stdinFile
+	cmd.Stderr = stderrFile
 	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
+		msg := ""
+		if _, seekErr := stderrFile.Seek(0, io.SeekStart); seekErr == nil {
+			if data, readErr := io.ReadAll(stderrFile); readErr == nil {
+				msg = strings.TrimSpace(string(data))
+			}
+		}
 		if msg != "" {
 			return fmt.Errorf("%s: %w: %s", name, err, msg)
 		}
