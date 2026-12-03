@@ -7,6 +7,7 @@ import (
 	"syscall"
 
 	"s3s/internal/cli"
+	"s3s/internal/secrets"
 )
 
 func main() {
@@ -17,5 +18,6 @@ func main() {
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
 		Stdin:  os.Stdin,
+		Store:  secrets.NewStore(),
 	}))
 }

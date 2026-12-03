@@ -5,6 +5,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"s3s/internal/config"
 )
 
 func run(t *testing.T, args ...string) (int, string, string) {
@@ -57,5 +59,78 @@ func TestUnknownCommand(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "unknown command") || !strings.Contains(stderr, "Usage: s3s") {
 		t.Fatalf("stderr = %q, want diagnostic and usage", stderr)
+	}
+}
+
+type fakeStore struct {
+	cfg config.Config
+	err error
+}
+
+func (f *fakeStore) Load(context.Context) (config.Config, error) {
+	return f.cfg, f.err
+}
+
+func (f *fakeStore) Save(context.Context, config.Config) error { return nil }
+func (f *fakeStore) Delete(context.Context) error              { return nil }
+
+func TestConfigShowMasksSecrets(t *testing.T) {
+	store := &fakeStore{cfg: config.Config{
+		Endpoint:        "https://s3.example.com",
+		Bucket:          "bucket",
+		AccessKey:       "AKIA12345678",
+		SecretAccessKey: "super-secret-value",
+		Region:          "ru-1",
+		ShareFolder:     "s3s-share",
+	}}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"config", "show"}, Deps{
+		Stdout: &stdout, Stderr: &stderr, Store: store,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	out := stdout.String()
+	if strings.Contains(out, "super-secret-value") || strings.Contains(out, "AKIA12345678") {
+		t.Fatalf("output leaks a credential: %q", out)
+	}
+	for _, want := range []string{"****5678", "S3_SECRET_ACCESS_KEY: ********", "s3s-share"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q: %q", want, out)
+		}
+	}
+}
+
+func TestConfigCheckNotFound(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"config", "check"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store: &fakeStore{err: config.ErrNotFound},
+	})
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "s3s setup") {
+		t.Fatalf("stderr = %q, want setup hint", stderr.String())
+	}
+}
+
+func TestConfigCheckOK(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"config", "check"}, Deps{
+		Stdout: &stdout, Stderr: &stderr, Store: &fakeStore{cfg: config.Config{}},
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Configuration is valid") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestConfigRequiresSubcommand(t *testing.T) {
+	code, stdout, stderr := run(t, "config")
+	if code != 2 || stdout != "" || !strings.Contains(stderr, "subcommand") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }

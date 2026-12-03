@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 1 of 9 stages complete.
+Progress: 2 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -44,30 +44,30 @@ Commit: `feat(cli): add command skeleton and version output`.
 
 ## Stage 1 — Configuration and Secret Service storage
 
-Status: not started.
+Status: complete.
 
-- [ ] Add the `config.Config` model with the six S3 settings.
-- [ ] Implement defaults; `S3_SHARE_FOLDER` defaults to `s3s-share`.
-- [ ] Implement folder normalization and rejection cases.
-- [ ] Implement endpoint, bucket, region, and required-field validation.
-- [ ] Implement the `.env` parser and importer.
-- [ ] Implement `ConfigStore` with `Load`, `Save`, and `Delete`.
-- [ ] Implement the Secret Service adapter using `zalando/go-keyring`.
-- [ ] Implement `s3s config show` with masked access key and no secret output.
-- [ ] Implement `s3s config check`.
-- [ ] Map missing/locked keyring and D-Bus errors to actionable messages.
+- [x] Add the `config.Config` model with the six S3 settings.
+- [x] Implement defaults; `S3_SHARE_FOLDER` defaults to `s3s-share`.
+- [x] Implement folder normalization and rejection cases.
+- [x] Implement endpoint, bucket, region, and required-field validation.
+- [x] Implement the `.env` parser and importer.
+- [x] Implement `ConfigStore` with `Load`, `Save`, and `Delete`.
+- [x] Implement the Secret Service adapter using `zalando/go-keyring`.
+- [x] Implement `s3s config show` with masked access key and no secret output.
+- [x] Implement `s3s config check`.
+- [x] Map missing/locked keyring and D-Bus errors to actionable messages.
 
 Tests:
 
-- [ ] Table-driven `.env` parsing: comments, blank lines, quotes, CRLF,
+- [x] Table-driven `.env` parsing: comments, blank lines, quotes, CRLF,
   whitespace, invalid lines, missing and unknown keys.
-- [ ] Validation and normalization cases, including `..`, absolute paths,
+- [x] Validation and normalization cases, including `..`, absolute paths,
   control characters, and a double slash.
-- [ ] In-memory store round-trip and delete.
-- [ ] Keyring adapter round-trip using `keyring.MockInit()`.
-- [ ] `config show` masks the access key and never contains the secret value.
-- [ ] Missing, locked, and unavailable keyring error paths.
-- [ ] Default folder behavior when the variable is empty.
+- [x] In-memory store round-trip and delete.
+- [x] Keyring adapter round-trip using `keyring.MockInit()`.
+- [x] `config show` masks the access key and never contains the secret value.
+- [x] Missing, locked, and unavailable keyring error paths.
+- [x] Default folder behavior when the variable is empty.
 
 Acceptance: settings can be persisted and loaded without any plaintext
 credential file; `config show` is safe to paste into a chat.
