@@ -61,19 +61,16 @@ func (c Config) Normalize() (Config, error) {
 	if err := ValidateEndpoint(c.Endpoint); err != nil {
 		return Config{}, err
 	}
-	if err := validateSingleValue("S3_BUCKET", c.Bucket); err != nil {
+	if err := ValidateBucket(c.Bucket); err != nil {
 		return Config{}, err
 	}
-	if strings.Contains(c.Bucket, "/") {
-		return Config{}, errors.New("S3_BUCKET must not contain '/'")
-	}
-	if err := validateSingleValue("S3_ACCESS_KEY", c.AccessKey); err != nil {
+	if err := ValidateAccessKey(c.AccessKey); err != nil {
 		return Config{}, err
 	}
-	if err := validateSingleValue("S3_SECRET_ACCESS_KEY", c.SecretAccessKey); err != nil {
+	if err := ValidateSecretAccessKey(c.SecretAccessKey); err != nil {
 		return Config{}, err
 	}
-	if err := validateSingleValue("S3_REGION", c.Region); err != nil {
+	if err := ValidateRegion(c.Region); err != nil {
 		return Config{}, err
 	}
 
@@ -135,6 +132,32 @@ func NormalizeFolder(raw string) (string, error) {
 		}
 	}
 	return folder, nil
+}
+
+// ValidateBucket checks the required bucket name.
+func ValidateBucket(bucket string) error {
+	if err := validateSingleValue("S3_BUCKET", bucket); err != nil {
+		return err
+	}
+	if strings.Contains(bucket, "/") {
+		return errors.New("S3_BUCKET must not contain '/'")
+	}
+	return nil
+}
+
+// ValidateAccessKey checks the required access key.
+func ValidateAccessKey(key string) error {
+	return validateSingleValue("S3_ACCESS_KEY", key)
+}
+
+// ValidateSecretAccessKey checks the required secret access key.
+func ValidateSecretAccessKey(key string) error {
+	return validateSingleValue("S3_SECRET_ACCESS_KEY", key)
+}
+
+// ValidateRegion checks the required region.
+func ValidateRegion(region string) error {
+	return validateSingleValue("S3_REGION", region)
 }
 
 func validateSingleValue(name, value string) error {

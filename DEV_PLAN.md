@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 2 of 9 stages complete.
+Progress: 3 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -76,46 +76,46 @@ Commit: `feat(config): store S3 settings in Secret Service`.
 
 ## Stage 2 — Interactive setup wizard
 
-Status: not started.
+Status: complete.
 
-- [ ] Implement `s3s setup` for interactive collection of all six settings:
+- [x] Implement `s3s setup` for interactive collection of all six settings:
   `S3_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_ACCESS_KEY`,
   `S3_REGION`, `S3_SHARE_FOLDER`.
-- [ ] Detect an existing configuration before collecting new values.
-- [ ] If a configuration exists, show a warning before the first prompt that
+- [x] Detect an existing configuration before collecting new values.
+- [x] If a configuration exists, show a warning before the first prompt that
   the existing credentials will be replaced.
-- [ ] Require explicit confirmation before collecting replacements; declining,
+- [x] Require explicit confirmation before collecting replacements; declining,
   EOF, or Ctrl+C leaves the old configuration untouched.
-- [ ] Use existing non-secret values as defaults where practical.
-- [ ] Show the existing access key only in masked form.
-- [ ] Read the secret access key without terminal echo via `golang.org/x/term`.
-- [ ] Support an injected line reader and secret reader for tests.
-- [ ] Re-prompt invalid input up to a small bounded number of attempts, then
+- [x] Use existing non-secret values as defaults where practical.
+- [x] Show the existing access key only in masked form.
+- [x] Read the secret access key without terminal echo via `golang.org/x/term`.
+- [x] Support an injected line reader and secret reader for tests.
+- [x] Re-prompt invalid input up to a small bounded number of attempts, then
   abort without changing the stored configuration.
-- [ ] Show a final summary with masked credentials and ask for confirmation
+- [x] Show a final summary with masked credentials and ask for confirmation
   before saving.
-- [ ] Replace the stored configuration atomically only after successful
+- [x] Replace the stored configuration atomically only after successful
   validation and final confirmation.
-- [ ] If saving fails, leave the previous configuration intact when possible.
-- [ ] Print a short success message and next-step hint.
-- [ ] Do not accept secret values through command-line flags.
-- [ ] Do not write credentials to `.env`, a config file, logs, or shell history.
+- [x] If saving fails, leave the previous configuration intact when possible.
+- [x] Print a short success message and next-step hint.
+- [x] Do not accept secret values through command-line flags.
+- [x] Do not write credentials to `.env`, a config file, logs, or shell history.
 
 Tests:
 
-- [ ] First-time setup collects all required values and saves them.
-- [ ] Re-running setup warns before prompting and can be cancelled without
+- [x] First-time setup collects all required values and saves them.
+- [x] Re-running setup warns before prompting and can be cancelled without
   changes.
-- [ ] Empty required values are rejected and re-prompted.
-- [ ] Invalid endpoint and folder values are rejected.
-- [ ] Empty folder selects the `s3s-share` default.
-- [ ] Empty secret with an existing configuration keeps the existing secret,
+- [x] Empty required values are rejected and re-prompted.
+- [x] Invalid endpoint and folder values are rejected.
+- [x] Empty folder selects the `s3s-share` default.
+- [x] Empty secret with an existing configuration keeps the existing secret,
   but an access-key change requires a new secret.
-- [ ] Final summary never contains the secret value and masks the access key.
-- [ ] Declining the final confirmation leaves the old configuration unchanged.
-- [ ] Save failure is reported and the old configuration remains available.
-- [ ] EOF and cancellation paths leave the old configuration unchanged.
-- [ ] No secret is passed in process arguments.
+- [x] Final summary never contains the secret value and masks the access key.
+- [x] Declining the final confirmation leaves the old configuration unchanged.
+- [x] Save failure is reported and the old configuration remains available.
+- [x] EOF and cancellation paths leave the old configuration unchanged.
+- [x] No secret is passed in process arguments.
 
 Acceptance: a new user can configure the tool entirely interactively; a
 returning user is warned before existing credentials are replaced and cannot

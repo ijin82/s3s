@@ -3,10 +3,12 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"s3s/internal/config"
+	"s3s/internal/ui"
 )
 
 func run(t *testing.T, args ...string) (int, string, string) {
@@ -131,6 +133,136 @@ func TestConfigCheckOK(t *testing.T) {
 func TestConfigRequiresSubcommand(t *testing.T) {
 	code, stdout, stderr := run(t, "config")
 	if code != 2 || stdout != "" || !strings.Contains(stderr, "subcommand") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+type setupStore struct {
+	cfg   config.Config
+	saved bool
+}
+
+func (s *setupStore) Load(context.Context) (config.Config, error) {
+	if !s.saved {
+		return config.Config{}, config.ErrNotFound
+	}
+	return s.cfg, nil
+}
+
+func (s *setupStore) Save(_ context.Context, cfg config.Config) error {
+	s.cfg = cfg
+	s.saved = true
+	return nil
+}
+
+func (s *setupStore) Delete(context.Context) error { s.saved = false; return nil }
+
+type setupPrompter struct {
+	lines    []string
+	secrets  []string
+	confirms []bool
+}
+
+func (p *setupPrompter) ReadLine(string) (string, error) {
+	if len(p.lines) == 0 {
+		return "", ui.ErrCanceled
+	}
+	v := p.lines[0]
+	p.lines = p.lines[1:]
+	return v, nil
+}
+
+func (p *setupPrompter) ReadSecret(string) (string, error) {
+	if len(p.secrets) == 0 {
+		return "", ui.ErrCanceled
+	}
+	v := p.secrets[0]
+	p.secrets = p.secrets[1:]
+	return v, nil
+}
+
+func (p *setupPrompter) Confirm(string) (bool, error) {
+	if len(p.confirms) == 0 {
+		return false, ui.ErrCanceled
+	}
+	v := p.confirms[0]
+	p.confirms = p.confirms[1:]
+	return v, nil
+}
+
+func TestSetupCommand(t *testing.T) {
+	store := &setupStore{}
+	p := &setupPrompter{
+		lines:    []string{"https://s3.example.com", "bucket", "ACCESS1234", "ru-1", ""},
+		secrets:  []string{"top-secret"},
+		confirms: []bool{true},
+	}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"setup"}, Deps{
+		Stdout: &stdout, Stderr: &stderr, Store: store, Prompter: p,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if !store.saved || store.cfg.ShareFolder != config.DefaultShareFolder {
+		t.Fatalf("saved = %v, config = %#v", store.saved, store.cfg)
+	}
+	if strings.Contains(stdout.String(), "top-secret") || strings.Contains(stderr.String(), "top-secret") {
+		t.Fatal("secret leaked to output")
+	}
+}
+
+func TestSetupCommandCanceled(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"setup"}, Deps{
+		Stdout: &stdout, Stderr: &stderr, Store: &setupStore{}, Prompter: &setupPrompter{},
+	})
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "setup canceled") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestConfigShowNotFound(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"config", "show"}, Deps{
+		Stdout: &stdout, Stderr: &stderr, Store: &fakeStore{err: config.ErrNotFound},
+	})
+	if code != 1 || stdout.String() != "" || !strings.Contains(stderr.String(), "s3s setup") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestConfigShowStoreError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"config", "show"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store: &fakeStore{err: errors.New("dbus unavailable")},
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "dbus unavailable") {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+}
+
+func TestConfigUnknownSubcommand(t *testing.T) {
+	code, stdout, stderr := run(t, "config", "rm")
+	if code != 2 || stdout != "" || !strings.Contains(stderr, "unknown config subcommand") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+func TestConfigStoreUnavailable(t *testing.T) {
+	code, stdout, stderr := run(t, "config", "show")
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "store is not available") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+func TestSetupStoreUnavailable(t *testing.T) {
+	code, stdout, stderr := run(t, "setup")
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "store is not available") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }
