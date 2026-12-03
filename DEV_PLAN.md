@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 4 of 9 stages complete.
+Progress: 5 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -156,27 +156,27 @@ Commit: `feat(s3): add bucket operations and link builder`.
 
 ## Stage 4 — Upload command
 
-Status: not started.
+Status: complete.
 
-- [ ] Implement `s3s upload <file>`.
-- [ ] Reject directories, missing files, and unreadable files.
-- [ ] Use the base filename as the object name.
-- [ ] Ensure the share folder before uploading.
-- [ ] Refuse to overwrite an existing object without `--overwrite`.
-- [ ] Render progress to stderr only.
-- [ ] Print the public link to stdout.
-- [ ] Copy the link to the clipboard through the adapter.
-- [ ] Treat clipboard failure as a warning, not an upload failure.
+- [x] Implement `s3s upload <file>`.
+- [x] Reject directories, missing files, and unreadable files.
+- [x] Use the base filename as the object name.
+- [x] Ensure the share folder before uploading.
+- [x] Refuse to overwrite an existing object without `--overwrite`.
+- [x] Render progress to stderr only.
+- [x] Print the public link to stdout.
+- [x] Copy the link to the clipboard through the adapter.
+- [x] Treat clipboard failure as a warning, not an upload failure.
 
 Tests:
 
-- [ ] Fake storage captures key, size, content type, and progress reads.
-- [ ] Progress reaches 100% and never writes to stdout.
-- [ ] Collision without `--overwrite` does not upload.
-- [ ] `--overwrite` uploads.
-- [ ] Clipboard success and failure paths use an injected runner.
-- [ ] File error paths produce non-zero exits and stderr diagnostics.
-- [ ] Secrets never appear in output.
+- [x] Fake storage captures key, size, content type, and progress reads.
+- [x] Progress reaches 100% and never writes to stdout.
+- [x] Collision without `--overwrite` does not upload.
+- [x] `--overwrite` uploads.
+- [x] Clipboard success and failure paths use an injected runner.
+- [x] File error paths produce non-zero exits and stderr diagnostics.
+- [x] Secrets never appear in output.
 
 Acceptance: upload works end-to-end against a fake and against the real bucket
 with the configured credentials.

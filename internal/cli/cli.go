@@ -3,23 +3,28 @@ package cli
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 
 	"s3s/internal/app"
 	"s3s/internal/buildinfo"
 	"s3s/internal/config"
+	"s3s/internal/s3"
 	"s3s/internal/ui"
 )
 
 // Deps contains the process dependencies used by the CLI. Tests replace the
 // streams with buffers and the execution hooks with fakes.
 type Deps struct {
-	Stdout   io.Writer
-	Stderr   io.Writer
-	Stdin    io.Reader
-	Store    config.Store
-	Prompter ui.Prompter
+	Stdout     io.Writer
+	Stderr     io.Writer
+	Stdin      io.Reader
+	Store      config.Store
+	Prompter   ui.Prompter
+	NewStorage func(config.Config) (s3.Storage, error)
+	Clipboard  app.Clipboard
+	StderrTTY  bool
 }
 
 // Run executes one command and returns the process exit code.
@@ -42,6 +47,8 @@ func Run(ctx context.Context, args []string, deps Deps) int {
 		return runConfig(ctx, args[1:], deps)
 	case "setup":
 		return runSetup(ctx, deps)
+	case "upload":
+		return runUpload(ctx, args[1:], deps)
 	default:
 		fmt.Fprintf(deps.Stderr, "s3s: unknown command %q\n\n", args[0])
 		printUsage(deps.Stderr)
@@ -64,6 +71,7 @@ func printUsage(w io.Writer) {
 
 Commands:
   setup      Configure S3 credentials interactively
+  upload     Upload a file and print its public link
   config     Inspect the stored configuration
   version    Print the application version
   help       Print this help
@@ -135,6 +143,56 @@ func runSetup(ctx context.Context, deps Deps) int {
 			return 1
 		}
 		fmt.Fprintf(deps.Stderr, "s3s: setup failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runUpload(ctx context.Context, args []string, deps Deps) int {
+	fs := flag.NewFlagSet("upload", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	overwrite := fs.Bool("overwrite", false, "replace an existing object with the same name")
+	fs.Usage = func() {
+		fmt.Fprintln(deps.Stderr, "Usage: s3s upload [--overwrite] <file>")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fs.Usage()
+		return 2
+	}
+	if deps.Store == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: configuration store is not available")
+		return 1
+	}
+	cfg, err := deps.Store.Load(ctx)
+	if err != nil {
+		return printStoreError(deps, err)
+	}
+	if deps.NewStorage == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: storage is not available")
+		return 1
+	}
+	storage, err := deps.NewStorage(cfg)
+	if err != nil {
+		fmt.Fprintf(deps.Stderr, "s3s: %v\n", err)
+		return 1
+	}
+	svc := app.Upload{
+		Config:      cfg,
+		Storage:     storage,
+		Clipboard:   deps.Clipboard,
+		Out:         deps.Stdout,
+		ErrOut:      deps.Stderr,
+		ProgressOut: deps.Stderr,
+		ProgressTTY: deps.StderrTTY,
+	}
+	if err := svc.Run(ctx, fs.Arg(0), *overwrite); err != nil {
+		fmt.Fprintf(deps.Stderr, "s3s: upload failed: %v\n", err)
 		return 1
 	}
 	return 0

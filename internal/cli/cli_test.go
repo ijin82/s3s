@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"s3s/internal/config"
+	"s3s/internal/s3"
 	"s3s/internal/ui"
 )
 
@@ -264,5 +268,157 @@ func TestSetupStoreUnavailable(t *testing.T) {
 	code, stdout, stderr := run(t, "setup")
 	if code != 1 || stdout != "" || !strings.Contains(stderr, "store is not available") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+type cliStorage struct {
+	data      []byte
+	key       string
+	exists    bool
+	uploads   int
+	fail      error
+	ensureErr error
+}
+
+func (s *cliStorage) EnsureFolder(context.Context, string) error { return s.ensureErr }
+func (s *cliStorage) Upload(_ context.Context, key string, r io.Reader, _ int64, _ string) error {
+	if s.fail != nil {
+		return s.fail
+	}
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	s.key = key
+	s.data = data
+	s.uploads++
+	return nil
+}
+func (s *cliStorage) List(context.Context, string) ([]s3.Object, error) { return nil, nil }
+func (s *cliStorage) Delete(context.Context, string) error              { return nil }
+func (s *cliStorage) Exists(context.Context, string) (bool, error)      { return s.exists, nil }
+
+type cliClipboard struct {
+	text string
+	err  error
+}
+
+func (c *cliClipboard) Copy(_ context.Context, text string) error {
+	c.text = text
+	return c.err
+}
+
+func uploadStore() *setupStore {
+	return &setupStore{cfg: config.Config{
+		Endpoint:        "https://s3.example.com",
+		Bucket:          "bucket",
+		AccessKey:       "ACCESS",
+		SecretAccessKey: "SECRET",
+		Region:          "ru-1",
+		ShareFolder:     "s3s-share",
+	}, saved: true}
+}
+
+func writeUploadFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "a.txt")
+	if err := os.WriteFile(path, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestUploadCommand(t *testing.T) {
+	path := writeUploadFile(t)
+	storage := &cliStorage{}
+	clip := &cliClipboard{}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"upload", path}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+		Clipboard:  clip,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	want := "https://s3.example.com/bucket/s3s-share/a.txt"
+	if strings.TrimSpace(stdout.String()) != want {
+		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+	}
+	if storage.key != "s3s-share/a.txt" || string(storage.data) != "hello" {
+		t.Fatalf("stored %q = %q", storage.key, storage.data)
+	}
+	if clip.text != want {
+		t.Fatalf("clipboard = %q", clip.text)
+	}
+	if !strings.Contains(stderr.String(), "100%") {
+		t.Fatalf("stderr = %q, want progress", stderr.String())
+	}
+}
+
+func TestUploadCommandCollisionAndOverwrite(t *testing.T) {
+	path := writeUploadFile(t)
+	storage := &cliStorage{exists: true}
+	deps := Deps{
+		Stdout: io.Discard, Stderr: io.Discard,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+	}
+	if code := Run(context.Background(), []string{"upload", path}, deps); code != 1 {
+		t.Fatalf("collision exit code = %d, want 1", code)
+	}
+	if code := Run(context.Background(), []string{"upload", "--overwrite", path}, deps); code != 0 {
+		t.Fatalf("overwrite exit code = %d, want 0", code)
+	}
+	if storage.uploads != 1 {
+		t.Fatalf("uploads = %d, want 1", storage.uploads)
+	}
+}
+
+func TestUploadCommandUsage(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{
+		{[]string{"upload"}, 2},
+		{[]string{"upload", "--bad"}, 2},
+		{[]string{"upload", "-h"}, 0},
+		{[]string{"upload", "a", "b"}, 2},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := Run(context.Background(), tc.args, Deps{Stdout: &stdout, Stderr: &stderr})
+		if code != tc.code {
+			t.Errorf("args %v: code = %d, want %d (stderr=%q)", tc.args, code, tc.code, stderr.String())
+		}
+	}
+}
+
+func TestUploadCommandConfigAndStorageErrors(t *testing.T) {
+	path := writeUploadFile(t)
+	notFound := &setupStore{}
+	var stderr bytes.Buffer
+	code := Run(context.Background(), []string{"upload", path}, Deps{
+		Stdout: io.Discard, Stderr: &stderr, Store: notFound,
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "no S3 configuration") {
+		t.Fatalf("not found: code=%d stderr=%q", code, stderr.String())
+	}
+
+	stderr.Reset()
+	code = Run(context.Background(), []string{"upload", path}, Deps{
+		Stdout: io.Discard, Stderr: &stderr, Store: uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return nil, errors.New("client failed") },
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "client failed") {
+		t.Fatalf("factory: code=%d stderr=%q", code, stderr.String())
+	}
+
+	stderr.Reset()
+	code = Run(context.Background(), []string{"upload", path}, Deps{
+		Stdout: io.Discard, Stderr: &stderr, Store: uploadStore(),
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "storage is not available") {
+		t.Fatalf("nil storage: code=%d stderr=%q", code, stderr.String())
 	}
 }
