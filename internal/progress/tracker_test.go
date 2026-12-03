@@ -79,3 +79,13 @@ func TestTrackerThrottle(t *testing.T) {
 		t.Fatalf("expected second render, got %q", out.String())
 	}
 }
+
+func TestTrackerFinishDoesNotDuplicateFinalLine(t *testing.T) {
+	var out bytes.Buffer
+	tr := New(&out, 10, false)
+	tr.Add(10)
+	tr.Finish()
+	if got := strings.Count(out.String(), "100%"); got != 1 {
+		t.Fatalf("100%% rendered %d times: %q", got, out.String())
+	}
+}

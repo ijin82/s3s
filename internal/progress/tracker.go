@@ -57,6 +57,9 @@ func (t *Tracker) Finish() {
 	if t.total > 0 {
 		t.read = t.total
 	}
+	if !t.tty && t.total > 0 && t.lastPct == 100 {
+		return
+	}
 	t.renderLocked(true)
 }
 
