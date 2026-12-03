@@ -109,3 +109,10 @@ func TestTerminalReadErrors(t *testing.T) {
 		t.Fatalf("ReadSecret error = %v", err)
 	}
 }
+
+func TestNewTerminalWithNilStreams(t *testing.T) {
+	p := NewTerminal(nil, nil)
+	if _, err := p.ReadLine("x: "); !errors.Is(err, ErrCanceled) {
+		t.Fatalf("error = %v, want ErrCanceled", err)
+	}
+}

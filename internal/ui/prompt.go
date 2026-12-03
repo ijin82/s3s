@@ -34,6 +34,12 @@ type Terminal struct {
 // NewTerminal creates a terminal prompter. If in is an *os.File attached to a
 // terminal, secrets are read without echo.
 func NewTerminal(in io.Reader, out io.Writer) *Terminal {
+	if in == nil {
+		in = strings.NewReader("")
+	}
+	if out == nil {
+		out = io.Discard
+	}
 	t := &Terminal{in: in, out: out, reader: bufio.NewReader(in)}
 	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		t.tty = true
