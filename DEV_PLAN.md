@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 3 of 9 stages complete.
+Progress: 4 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -125,29 +125,29 @@ Commit: `feat(setup): add interactive credential setup`.
 
 ## Stage 3 — S3 storage core
 
-Status: not started.
+Status: complete.
 
-- [ ] Add the AWS SDK for Go v2 client wrapper.
-- [ ] Configure static credentials, region, base endpoint, path-style access,
+- [x] Add the AWS SDK for Go v2 client wrapper.
+- [x] Configure static credentials, region, base endpoint, path-style access,
   and request timeouts.
-- [ ] Implement `EnsureFolder`.
-- [ ] Create the zero-byte `<folder>/` marker only when the prefix is empty.
-- [ ] Implement upload, including multipart support for large files.
-- [ ] Implement paginated list that excludes the folder marker.
-- [ ] Implement delete by exact object key.
-- [ ] Implement deterministic name sorting for list results.
-- [ ] Implement public-link construction with correct percent encoding.
+- [x] Implement `EnsureFolder`.
+- [x] Create the zero-byte `<folder>/` marker only when the prefix is empty.
+- [x] Implement upload, including multipart support for large files.
+- [x] Implement paginated list that excludes the folder marker.
+- [x] Implement delete by exact object key.
+- [x] Implement deterministic name sorting for list results.
+- [x] Implement public-link construction with correct percent encoding.
 
 Tests:
 
-- [ ] `httptest.Server` S3 handler verifies path-style URLs and signed auth
+- [x] `httptest.Server` S3 handler verifies path-style URLs and signed auth
   headers.
-- [ ] Ensure-folder creates the marker when empty and skips it when non-empty.
-- [ ] Upload sends content, size, and content type correctly.
-- [ ] List follows pagination and filters markers.
-- [ ] Delete targets the exact key.
-- [ ] Link encoding covers spaces, Cyrillic, `#`, `?`, `%`, and nested prefixes.
-- [ ] Context cancellation is propagated.
+- [x] Ensure-folder creates the marker when empty and skips it when non-empty.
+- [x] Upload sends content, size, and content type correctly.
+- [x] List follows pagination and filters markers.
+- [x] Delete targets the exact key.
+- [x] Link encoding covers spaces, Cyrillic, `#`, `?`, `%`, and nested prefixes.
+- [x] Context cancellation is propagated.
 
 Acceptance: the storage layer is independently testable without the real
 bucket.
