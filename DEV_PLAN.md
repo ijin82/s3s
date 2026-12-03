@@ -385,6 +385,10 @@ Tests:
 
 Commit: `chore(release): set version 1.0.0`.
 
+## Post-release maintenance
+
+- [x] Add the MIT license and document it in the README.
+
 ## Definition of done
 
 - [x] A new user can build the binary and run it.
@@ -417,3 +421,4 @@ Commit: `chore(release): set version 1.0.0`.
 - 2026-12-03: Added command aliases and the bare-file upload shortcut.
 - 2026-12-03: Added public link retrieval for existing files.
 - 2026-12-03: Released version 1.0.0.
+- 2026-12-03: Added the MIT license.

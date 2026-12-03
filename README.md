@@ -315,4 +315,4 @@ folder with a unique prefix.
 
 ## License
 
-No license has been selected yet.
+Released under the MIT License. See [LICENSE](LICENSE).
