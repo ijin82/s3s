@@ -280,6 +280,8 @@ type cliStorage struct {
 	ensureErr error
 	listErr   error
 	objects   []s3.Object
+	deleted   []string
+	deleteErr error
 }
 
 func (s *cliStorage) EnsureFolder(context.Context, string) error { return s.ensureErr }
@@ -299,7 +301,13 @@ func (s *cliStorage) Upload(_ context.Context, key string, r io.Reader, _ int64,
 func (s *cliStorage) List(context.Context, string) ([]s3.Object, error) {
 	return s.objects, s.listErr
 }
-func (s *cliStorage) Delete(context.Context, string) error         { return nil }
+func (s *cliStorage) Delete(_ context.Context, key string) error {
+	if s.deleteErr != nil {
+		return s.deleteErr
+	}
+	s.deleted = append(s.deleted, key)
+	return nil
+}
 func (s *cliStorage) Exists(context.Context, string) (bool, error) { return s.exists, nil }
 
 type cliClipboard struct {
@@ -462,5 +470,100 @@ func TestListCommandErrors(t *testing.T) {
 	deps.NewStorage = func(config.Config) (s3.Storage, error) { return &cliStorage{listErr: errors.New("list broke")}, nil }
 	if code := Run(context.Background(), []string{"list"}, deps); code != 1 || !strings.Contains(stderr.String(), "list broke") {
 		t.Fatalf("list error: code=%d stderr=%q", code, stderr.String())
+	}
+}
+
+func deleteStorage() *cliStorage {
+	return &cliStorage{objects: []s3.Object{
+		{Key: "s3s-share/a.txt", Size: 5},
+		{Key: "s3s-share/b.txt", Size: 10},
+	}}
+}
+
+func TestDeleteCommandYes(t *testing.T) {
+	storage := deleteStorage()
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"delete", "--yes", "1"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if len(storage.deleted) != 1 || storage.deleted[0] != "s3s-share/a.txt" {
+		t.Fatalf("deleted = %#v", storage.deleted)
+	}
+	if !strings.Contains(stdout.String(), "Deleted") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestDeleteCommandInteractive(t *testing.T) {
+	storage := deleteStorage()
+	p := &setupPrompter{lines: []string{"b.txt"}, confirms: []bool{true}}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"delete"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+		Prompter:   p,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if len(storage.deleted) != 1 || storage.deleted[0] != "s3s-share/b.txt" {
+		t.Fatalf("deleted = %#v", storage.deleted)
+	}
+}
+
+func TestDeleteCommandCancellation(t *testing.T) {
+	storage := deleteStorage()
+	p := &setupPrompter{lines: []string{"1"}, confirms: []bool{false}}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"delete"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+		Prompter:   p,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if len(storage.deleted) != 0 {
+		t.Fatalf("deleted = %#v", storage.deleted)
+	}
+	if !strings.Contains(stdout.String(), "Delete canceled") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestDeleteCommandUsageAndErrors(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{
+		{[]string{"delete", "1", "2"}, 2},
+		{[]string{"delete", "--bad"}, 2},
+		{[]string{"delete", "-h"}, 0},
+	} {
+		var stderr bytes.Buffer
+		code := Run(context.Background(), tc.args, Deps{Stdout: io.Discard, Stderr: &stderr})
+		if code != tc.code {
+			t.Errorf("args %v: code = %d, want %d (stderr=%q)", tc.args, code, tc.code, stderr.String())
+		}
+	}
+	var stderr bytes.Buffer
+	code := Run(context.Background(), []string{"delete", "--yes", "1"}, Deps{
+		Stdout: io.Discard, Stderr: &stderr,
+		Store: uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) {
+			s := deleteStorage()
+			s.deleteErr = errors.New("delete broke")
+			return s, nil
+		},
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "delete broke") {
+		t.Fatalf("delete error: code=%d stderr=%q", code, stderr.String())
 	}
 }

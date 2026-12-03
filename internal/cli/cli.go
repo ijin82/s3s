@@ -51,6 +51,8 @@ func Run(ctx context.Context, args []string, deps Deps) int {
 		return runUpload(ctx, args[1:], deps)
 	case "list":
 		return runList(ctx, args[1:], deps)
+	case "delete":
+		return runDelete(ctx, args[1:], deps)
 	default:
 		fmt.Fprintf(deps.Stderr, "s3s: unknown command %q\n\n", args[0])
 		printUsage(deps.Stderr)
@@ -75,6 +77,7 @@ Commands:
   setup      Configure S3 credentials interactively
   upload     Upload a file and print its public link
   list       Show files in the share folder
+  delete     Delete a file after confirmation
   config     Inspect the stored configuration
   version    Print the application version
   help       Print this help
@@ -237,6 +240,66 @@ func runList(ctx context.Context, args []string, deps Deps) int {
 	svc := app.List{Config: cfg, Storage: storage, Out: deps.Stdout}
 	if err := svc.Run(ctx); err != nil {
 		fmt.Fprintf(deps.Stderr, "s3s: list failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runDelete(ctx context.Context, args []string, deps Deps) int {
+	fs := flag.NewFlagSet("delete", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	yes := fs.Bool("yes", false, "delete without an interactive confirmation")
+	fs.Usage = func() {
+		fmt.Fprintln(deps.Stderr, "Usage: s3s delete [--yes] [number|name]")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() > 1 {
+		fs.Usage()
+		return 2
+	}
+	if deps.Store == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: configuration store is not available")
+		return 1
+	}
+	cfg, err := deps.Store.Load(ctx)
+	if err != nil {
+		return printStoreError(deps, err)
+	}
+	if deps.NewStorage == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: storage is not available")
+		return 1
+	}
+	storage, err := deps.NewStorage(cfg)
+	if err != nil {
+		fmt.Fprintf(deps.Stderr, "s3s: %v\n", err)
+		return 1
+	}
+	prompter := deps.Prompter
+	if prompter == nil {
+		prompter = ui.NewTerminal(deps.Stdin, deps.Stdout)
+	}
+	selector := ""
+	if fs.NArg() == 1 {
+		selector = fs.Arg(0)
+	}
+	svc := app.Delete{
+		Config:   cfg,
+		Storage:  storage,
+		Prompter: prompter,
+		Out:      deps.Stdout,
+		ErrOut:   deps.Stderr,
+	}
+	if err := svc.Run(ctx, selector, *yes); err != nil {
+		if errors.Is(err, ui.ErrCanceled) {
+			fmt.Fprintln(deps.Stderr, "s3s: delete canceled")
+			return 1
+		}
+		fmt.Fprintf(deps.Stderr, "s3s: delete failed: %v\n", err)
 		return 1
 	}
 	return 0

@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 6 of 9 stages complete.
+Progress: 7 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -208,27 +208,27 @@ Commit: `feat(list): show shared folder contents and totals`.
 
 ## Stage 6 — Interactive delete command
 
-Status: not started.
+Status: complete.
 
-- [ ] Implement `s3s delete [number|name]`.
-- [ ] With no argument, show the numbered list and prompt for a number or name.
-- [ ] Support exact name matching and reject ambiguous input.
-- [ ] Ask for confirmation before every deletion.
-- [ ] Default the confirmation to no.
-- [ ] Cancel on an empty answer or EOF.
-- [ ] Support `--yes` as explicit non-interactive confirmation.
-- [ ] Reject traversal and keys outside the share folder.
-- [ ] Print a post-delete summary.
+- [x] Implement `s3s delete [number|name]`.
+- [x] With no argument, show the numbered list and prompt for a number or name.
+- [x] Support exact name matching and reject ambiguous input.
+- [x] Ask for confirmation before every deletion.
+- [x] Default the confirmation to no.
+- [x] Cancel on an empty answer or EOF.
+- [x] Support `--yes` as explicit non-interactive confirmation.
+- [x] Reject traversal and keys outside the share folder.
+- [x] Print a post-delete summary.
 
 Tests:
 
-- [ ] Selection by index and by name.
-- [ ] Confirmation `n`, empty answer, EOF, and `y`.
-- [ ] `--yes` bypasses the prompt but not selection.
-- [ ] Invalid index, unknown name, and ambiguity handling.
-- [ ] Traversal attempt is rejected.
-- [ ] Storage failure leaves the object undeleted and exits non-zero.
-- [ ] Nothing is deleted without confirmation or explicit `--yes`.
+- [x] Selection by index and by name.
+- [x] Confirmation `n`, empty answer, EOF, and `y`.
+- [x] `--yes` bypasses the prompt but not selection.
+- [x] Invalid index, unknown name, and ambiguity handling.
+- [x] Traversal attempt is rejected.
+- [x] Storage failure leaves the object undeleted and exits non-zero.
+- [x] Nothing is deleted without confirmation or explicit `--yes`.
 
 Acceptance: deleting a shared file requires an explicit, informed action.
 
