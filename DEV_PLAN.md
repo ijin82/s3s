@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: complete.
-Progress: 9 of 9 stages complete.
+Progress: 10 of 10 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -310,6 +310,34 @@ Acceptance results (2026-12-03):
 - Clipboard and progress defects found during acceptance were fixed and
   covered by regression tests.
 
+## Stage 9 — Command aliases and bare-file shortcut
+
+Status: complete.
+
+- [x] Add `up` as an alias for `upload`.
+- [x] Add `ls` as an alias for `list`.
+- [x] Add `rm` as an alias for `delete`.
+- [x] Add `v` as an alias for `version`.
+- [x] Add `h` as an alias for `help`.
+- [x] Treat a bare existing path as `upload`.
+- [x] Give command names precedence over bare paths.
+- [x] Show aliases and the bare-file shortcut in `s3s help`.
+- [x] Keep aliases behaviorally identical to their full commands.
+
+Tests:
+
+- [x] `s3s v` prints the version.
+- [x] `s3s h` prints help with all aliases.
+- [x] `s3s up <file>` uploads the file.
+- [x] `s3s <file>` uploads an existing file.
+- [x] A bare directory is routed to upload and rejected as a directory.
+- [x] `s3s ls` lists files.
+- [x] `s3s rm --yes <number>` deletes the selected file.
+- [x] Unknown non-existent commands still fail with usage.
+- [x] Full commands continue to work.
+
+Commit: `feat(cli): add command aliases and bare-file upload shortcut`.
+
 ## Definition of done
 
 - [x] A new user can build the binary and run it.
@@ -328,6 +356,7 @@ Acceptance results (2026-12-03):
 - [x] `s3s uninstall` removes the executable and stored credentials.
 - [x] All tests, `gofmt`, and `go vet` pass.
 - [x] Every feature has its own commit.
+- [x] Short aliases and the bare-file upload shortcut work.
 
 ## Change log
 
@@ -337,3 +366,4 @@ Acceptance results (2026-12-03):
 - 2026-12-03: Implementation complete; real-bucket acceptance passed; fixed
   clipboard helper hang and duplicate final progress line.
 - 2026-12-03: Hardened prompt handling when stdin/stdout are nil.
+- 2026-12-03: Added command aliases and the bare-file upload shortcut.

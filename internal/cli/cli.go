@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 
 	"s3s/internal/app"
 	"s3s/internal/buildinfo"
@@ -40,27 +41,32 @@ func Run(ctx context.Context, args []string, deps Deps) int {
 	}
 
 	switch args[0] {
-	case "version":
+	case "version", "v":
 		fmt.Fprintf(deps.Stdout, "s3s %s\n", buildinfo.Version)
 		return 0
-	case "help", "-h", "--help":
+	case "help", "h", "-h", "--help":
 		printUsage(deps.Stdout)
 		return 0
 	case "config":
 		return runConfig(ctx, args[1:], deps)
 	case "setup":
 		return runSetup(ctx, deps)
-	case "upload":
+	case "upload", "up":
 		return runUpload(ctx, args[1:], deps)
-	case "list":
+	case "list", "ls":
 		return runList(ctx, args[1:], deps)
-	case "delete":
+	case "delete", "rm":
 		return runDelete(ctx, args[1:], deps)
 	case "install":
 		return runInstall(ctx, args[1:], deps)
 	case "uninstall":
 		return runUninstall(ctx, args[1:], deps)
 	default:
+		// A bare existing path is a shortcut for upload. Commands take
+		// precedence, so a file named "list" still requires "s3s up list".
+		if _, err := os.Stat(args[0]); err == nil {
+			return runUpload(ctx, args, deps)
+		}
 		fmt.Fprintf(deps.Stderr, "s3s: unknown command %q\n\n", args[0])
 		printUsage(deps.Stderr)
 		return 2
@@ -79,17 +85,18 @@ func withDefaults(deps Deps) Deps {
 
 func printUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage: s3s <command> [options]
+       s3s <file> [--overwrite]   Shortcut for upload
 
 Commands:
-  setup      Configure S3 credentials interactively
-  upload     Upload a file and print its public link
-  list       Show files in the share folder
-  delete     Delete a file after confirmation
-  install    Install the executable and configure credentials
-  uninstall  Remove the executable and stored credentials
-  config     Inspect the stored configuration
-  version    Print the application version
-  help       Print this help
+  setup              Configure S3 credentials interactively
+  upload, up         Upload a file and print its public link
+  list, ls           Show files in the share folder
+  delete, rm         Delete a file after confirmation
+  install            Install the executable and configure credentials
+  uninstall          Remove the executable and stored credentials
+  config             Inspect the stored configuration
+  version, v         Print the application version
+  help, h            Print this help
 `)
 }
 

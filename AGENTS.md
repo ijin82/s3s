@@ -45,17 +45,28 @@ at `~/.local/bin/s3s`. The same executable provides `setup`, `install`, and
 ```text
 s3s setup
 s3s upload <file> [--overwrite]
+s3s <file> [--overwrite]        # shortcut for upload
+s3s up <file> [--overwrite]     # alias for upload
 s3s list
+s3s ls                          # alias for list
 s3s delete [<number>|<name>] [--yes]
+s3s rm [<number>|<name>] [--yes] # alias for delete
 s3s install [--from-env <path>]
 s3s uninstall [--yes]
 s3s config show
 s3s config check
 s3s version
+s3s v                           # alias for version
+s3s help
+s3s h                           # alias for help
 ```
 
 Behavior:
 
+- A bare existing path is an upload shortcut. Commands take precedence, so a
+  file named `list` must be uploaded with `s3s up list`. Aliases are exact:
+  `up`, `ls`, `rm`, `v`, `h`. Keep full commands and aliases behaviorally
+  identical.
 - `setup` interactively collects all six S3 settings, validates them, shows a
   masked summary, and stores them in Secret Service. It does not install the
   executable.
@@ -311,6 +322,7 @@ of truth for status. The stage order is:
 6. Interactive delete command.
 7. Installer and uninstaller.
 8. Documentation and end-to-end hardening.
+9. Command aliases and the bare-file upload shortcut.
 
 Numbering in `DEV_PLAN.md` is authoritative; this list is only an overview. Do
 not mark a stage complete without its tests and a commit.
@@ -326,6 +338,7 @@ The project is done when:
   installs one executable in `~/.local/bin`.
 - Credentials are absent from disk and process arguments.
 - `s3s upload`, `s3s list`, and `s3s delete` work against the configured bucket.
+- Aliases `up`, `ls`, `rm`, `v`, `h`, and the bare-file upload shortcut work.
 - The uploaded link is printed and copied to the clipboard when a clipboard
   tool is available.
 - The shared folder is created automatically when missing.

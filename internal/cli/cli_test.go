@@ -26,20 +26,24 @@ func run(t *testing.T, args ...string) (int, string, string) {
 }
 
 func TestVersion(t *testing.T) {
-	code, stdout, stderr := run(t, "version")
-	if code != 0 {
-		t.Fatalf("exit code = %d, want 0", code)
-	}
-	if !strings.HasPrefix(stdout, "s3s ") || !strings.HasSuffix(stdout, "\n") {
-		t.Fatalf("stdout = %q, want version line", stdout)
-	}
-	if stderr != "" {
-		t.Fatalf("stderr = %q, want empty", stderr)
+	for _, command := range []string{"version", "v"} {
+		t.Run(command, func(t *testing.T) {
+			code, stdout, stderr := run(t, command)
+			if code != 0 {
+				t.Fatalf("exit code = %d, want 0", code)
+			}
+			if !strings.HasPrefix(stdout, "s3s ") || !strings.HasSuffix(stdout, "\n") {
+				t.Fatalf("stdout = %q, want version line", stdout)
+			}
+			if stderr != "" {
+				t.Fatalf("stderr = %q, want empty", stderr)
+			}
+		})
 	}
 }
 
 func TestHelp(t *testing.T) {
-	for _, args := range [][]string{{"help"}, {"-h"}, {"--help"}, {}} {
+	for _, args := range [][]string{{"help"}, {"h"}, {"-h"}, {"--help"}, {}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			code, stdout, stderr := run(t, args...)
 			if code != 0 {
@@ -47,6 +51,11 @@ func TestHelp(t *testing.T) {
 			}
 			if !strings.Contains(stdout, "Usage: s3s") {
 				t.Fatalf("stdout = %q, want usage", stdout)
+			}
+			for _, alias := range []string{"upload, up", "list, ls", "delete, rm", "version, v", "help, h"} {
+				if !strings.Contains(stdout, alias) {
+					t.Errorf("usage missing alias %q", alias)
+				}
 			}
 			if stderr != "" {
 				t.Fatalf("stderr = %q, want empty", stderr)
@@ -694,5 +703,75 @@ func TestInstallUninstallUsageAndErrors(t *testing.T) {
 	})
 	if code != 1 || !strings.Contains(stderr.String(), "load") {
 		t.Fatalf("missing env: code=%d stderr=%q", code, stderr.String())
+	}
+}
+
+func TestUploadShortcuts(t *testing.T) {
+	for _, args := range [][]string{
+		{"up"},
+		{},
+	} {
+		t.Run(strings.Join(args, "-"), func(t *testing.T) {
+			path := writeUploadFile(t)
+			storage := &cliStorage{}
+			clip := &cliClipboard{}
+			deps := Deps{
+				Stdout: io.Discard, Stderr: io.Discard,
+				Store:      uploadStore(),
+				NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+				Clipboard:  clip,
+			}
+			runArgs := args
+			if len(runArgs) == 0 {
+				runArgs = []string{path}
+			} else {
+				runArgs = append(runArgs, path)
+			}
+			if code := Run(context.Background(), runArgs, deps); code != 0 {
+				t.Fatalf("exit code = %d", code)
+			}
+			if storage.key != "s3s-share/"+filepath.Base(path) || string(storage.data) != "hello" {
+				t.Fatalf("stored %q = %q", storage.key, storage.data)
+			}
+			if clip.text == "" {
+				t.Fatal("clipboard was not called")
+			}
+		})
+	}
+}
+
+func TestBareDirectoryIsTreatedAsUpload(t *testing.T) {
+	var stderr bytes.Buffer
+	code := Run(context.Background(), []string{t.TempDir()}, Deps{
+		Stdout: io.Discard, Stderr: &stderr, Store: uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return &cliStorage{}, nil },
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "directory") {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+}
+
+func TestListAndDeleteAliases(t *testing.T) {
+	storage := &cliStorage{objects: []s3.Object{{Key: "s3s-share/a.txt", Size: 5}}}
+	var stdout, stderr bytes.Buffer
+	deps := Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+	}
+	if code := Run(context.Background(), []string{"ls"}, deps); code != 0 {
+		t.Fatalf("ls exit code = %d, stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "a.txt") {
+		t.Fatalf("ls output = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run(context.Background(), []string{"rm", "--yes", "1"}, deps); code != 0 {
+		t.Fatalf("rm exit code = %d, stderr=%q", code, stderr.String())
+	}
+	if len(storage.deleted) != 1 || storage.deleted[0] != "s3s-share/a.txt" {
+		t.Fatalf("deleted = %#v", storage.deleted)
 	}
 }

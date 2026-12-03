@@ -17,6 +17,7 @@ plaintext configuration file.
 - Clipboard support through `wl-copy`, `xclip`, or `xsel`.
 - Listing with file numbers, sizes, modification times, and totals.
 - Deletion by number or exact name with an explicit confirmation prompt.
+- Short aliases (`up`, `ls`, `rm`, `v`, `h`) and a bare-file upload shortcut.
 - Automatic creation of the shared folder marker when the prefix is empty.
 - One-file installation and a matching uninstaller.
 - No shell profile changes, system services, or root access.
@@ -104,10 +105,29 @@ only after validation and a final confirmation, so cancelling is safe.
 
 ## Usage
 
+### Command aliases
+
+| Shortcut | Full command |
+| --- | --- |
+| `s3s <file>` | `s3s upload <file>` |
+| `s3s up <file>` | `s3s upload <file>` |
+| `s3s ls` | `s3s list` |
+| `s3s rm` | `s3s delete` |
+| `s3s v` | `s3s version` |
+| `s3s h` | `s3s help` |
+
+A bare path is treated as an upload only when the path exists and does not
+match a command name. Commands always take precedence, so a file literally
+named `list` must be uploaded as `s3s up list`.
+
 ### Upload a file
 
 ```sh
 s3s upload ~/Pictures/photo.jpg
+# or simply
+s3s ~/Pictures/photo.jpg
+# or
+s3s up ~/Pictures/photo.jpg
 ```
 
 Example output:
@@ -132,6 +152,8 @@ s3s upload --overwrite ~/Documents/report.pdf
 
 ```sh
 s3s list
+# or
+s3s ls
 ```
 
 Example:
@@ -152,6 +174,8 @@ Interactive selection:
 
 ```sh
 s3s delete
+# or
+s3s rm
 ```
 
 `delete` prints the numbered list, asks for a number or exact name, and then
@@ -159,6 +183,7 @@ asks for confirmation. An empty answer cancels. To select directly:
 
 ```sh
 s3s delete 2
+s3s rm 2
 s3s delete notes.txt
 ```
 
@@ -166,6 +191,7 @@ For scripts, `--yes` provides explicit non-interactive confirmation:
 
 ```sh
 s3s delete --yes notes.txt
+s3s rm --yes notes.txt
 ```
 
 `--yes` does not bypass selection; with no argument the tool still asks which
