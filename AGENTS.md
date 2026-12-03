@@ -3,13 +3,14 @@
 ## Project
 
 `s3s` is a Linux command-line tool for sharing files through an S3-compatible
-bucket. It uploads a file, prints a public link, copies that link to the
-clipboard, shows upload progress, lists the shared folder, and deletes objects
-after explicit confirmation.
+bucket. It configures credentials interactively or from a local `.env` file,
+uploads a file, prints a public link, copies that link to the clipboard, shows
+upload progress, lists the shared folder, and deletes objects after explicit
+confirmation.
 
 The tool is written in Go and is distributed as a single executable installed
-at `~/.local/bin/s3s`. The same executable provides `install` and `uninstall`
-commands.
+at `~/.local/bin/s3s`. The same executable provides `setup`, `install`, and
+`uninstall` commands.
 
 ## Non-negotiable rules
 
@@ -35,10 +36,14 @@ commands.
    install services, or create files outside `~/.local/bin` and the secret
    store. The uninstaller must remove only the managed executable and the
    managed secret-store entry.
+7. **Keep `DEV_PLAN.md` current.** It is the canonical implementation plan and
+   status tracker. Check an item only after its tests pass, and add new
+   requirements there before or together with implementation.
 
 ## Target user interface
 
 ```text
+s3s setup
 s3s upload <file> [--overwrite]
 s3s list
 s3s delete [<number>|<name>] [--yes]
@@ -51,6 +56,9 @@ s3s version
 
 Behavior:
 
+- `setup` interactively collects all six S3 settings, validates them, shows a
+  masked summary, and stores them in Secret Service. It does not install the
+  executable.
 - `upload` sends `<file>` to `<S3_SHARE_FOLDER>/<basename>`, ensures the folder
   exists, prints progress on stderr, prints the public URL on stdout, and tries
   to copy the URL to the clipboard. Clipboard failure is a warning, not an
@@ -63,7 +71,8 @@ Behavior:
   passed explicitly. An empty answer cancels.
 - `install` validates credentials, stores them in Secret Service, and copies the
   current executable to `~/.local/bin/s3s` atomically. It prints a PATH hint and
-  never modifies shell startup files.
+  never modifies shell startup files. `--from-env` imports a local file instead
+  of using `setup`.
 - `uninstall` asks for confirmation, removes `~/.local/bin/s3s` and the
   `s3s` Secret Service entry, and leaves unrelated keyring entries untouched.
 - `config show` may print non-secret settings and must mask the access key and
@@ -78,13 +87,13 @@ real clipboard.
 ```text
 cmd/s3s/                 main package; calls internal/cli.Run and sets exit code
 internal/cli/            argument parsing and command dispatch
-internal/app/            use cases: upload, list, delete, install, uninstall
+internal/app/            use cases: setup, upload, list, delete, install
 internal/config/         config model, .env import, validation, URL building
 internal/secrets/        Secret Service abstraction (zalando/go-keyring)
 internal/s3/             S3 client wrapper (AWS SDK for Go v2)
 internal/clipboard/      wl-copy/xclip/xsel adapter
 internal/progress/       upload progress renderer
-internal/ui/             prompts, tables, human-readable sizes
+internal/ui/             prompts, tables, human-readable sizes, masked input
 ```
 
 Core interfaces (names may change, responsibilities must not):
@@ -157,6 +166,43 @@ Environment handling:
 - Do not add production environment-variable overrides for credentials. The
   installed program reads credentials from Secret Service only.
 
+## Interactive setup
+
+`s3s setup` is the normal way to create or change credentials.
+
+Required flow:
+
+1. Load the existing configuration and distinguish "not found" from a keyring
+   error. A keyring error aborts setup; do not fall back to plaintext.
+2. If a configuration exists, warn **before collecting any new values** that
+   the existing credentials will be replaced, and require explicit
+   confirmation. Decline, EOF, or Ctrl+C exits without changes.
+3. Prompt for endpoint, bucket, access key, secret access key, region, and
+   share folder. Use existing non-secret values as defaults where practical.
+   Show the existing access key only in masked form.
+4. Read the secret access key without terminal echo. Use `golang.org/x/term`
+   on a TTY and an injected reader for tests. Never accept secrets through
+   command-line flags.
+5. Allow an empty secret to keep the existing secret only when an existing
+   configuration is present and the access key did not change. Otherwise
+   require a non-empty secret.
+6. Validate all values. Re-prompt invalid input a small, bounded number of
+   times, then abort without changing stored state.
+7. Show a final summary with the access key and secret masked, and ask for
+   confirmation before saving.
+8. Save atomically only after validation and final confirmation. If saving
+   fails, leave the previous configuration intact when possible.
+9. Print a short success message and a next-step hint such as `s3s upload
+   <file>`.
+
+The replacement warning is shown before the first prompt. The actual
+replacement happens only when the new configuration is successfully saved.
+This prevents accidental loss when the user cancels or saves fail.
+
+`install --from-env` follows the same replacement rule: if a configuration
+already exists, warn and confirm before overwriting it. Setup must not write a
+`.env` file or any other plaintext credential artifact.
+
 ## S3 behavior
 
 - Use AWS SDK for Go v2 with static credentials from the loaded config, a
@@ -227,7 +273,10 @@ Test rules:
 - Test stdout/stderr separation explicitly. Errors and progress go to stderr;
   links and tabular data go to stdout.
 - Test cancellation and timeout paths where the code accepts a context.
-- Test that secrets never appear in `config show`, errors, logs, or progress.
+- Test that secrets never appear in `config show`, errors, logs, progress, or
+  setup summaries.
+- Test the setup replacement warning, cancellation, EOF, invalid input,
+  confirmation, and save-failure paths.
 - Aim for at least 80% statement coverage in changed packages. Do not game
   coverage with trivial tests.
 - Run an opt-in end-to-end test only when `S3S_E2E=1`. It reads `.env`, uses a
@@ -244,179 +293,38 @@ Test rules:
 - Run the quality gates before every commit.
 - Never commit `.env`, binaries, coverage output, editor files, or secrets.
 - Do not rewrite published history or force-push without explicit permission.
-- Update README and CLI `--help` in the same commit when user-visible behavior
-  changes, unless a dedicated documentation pass is the committed feature.
+- Update README, CLI `--help`, and `DEV_PLAN.md` in the same commit when
+  user-visible behavior changes, unless a dedicated documentation pass is the
+  committed feature.
 
-## Roadmap
+## Development plan
 
-Each stage ends with a green quality gate, its own tests, and one or more
-feature-scoped commits. Stages are sequential unless explicitly marked
-independent.
+`DEV_PLAN.md` contains the detailed, checkbox-driven roadmap and is the source
+of truth for status. The stage order is:
 
-### Stage 0 — Repository and CLI skeleton
+0. Repository and CLI skeleton.
+1. Configuration and Secret Service storage.
+2. Interactive `setup` wizard, including replacement warnings.
+3. S3 storage core.
+4. Upload command.
+5. List command.
+6. Interactive delete command.
+7. Installer and uninstaller.
+8. Documentation and end-to-end hardening.
 
-Scope:
-
-- Initialize the Go module and the directory layout above.
-- Add `.gitignore`, `Makefile` targets (`build`, `test`, `vet`, `fmt`), and a
-  minimal `main` that dispatches commands and sets exit codes.
-- Implement `s3s version` and unknown-command handling.
-- Do not add S3, keyring, or clipboard code yet.
-
-Tests:
-
-- `s3s version` writes the version to stdout and exits 0.
-- Unknown commands write a diagnostic to stderr and exit non-zero.
-- `gofmt`, `go vet`, and `go test ./...` pass.
-
-Commit: `feat(cli): add command skeleton and version output`.
-
-### Stage 1 — Configuration and Secret Service storage
-
-Scope:
-
-- Config model, defaults, validation, and folder normalization.
-- `.env` parser and importer.
-- `ConfigStore` backed by Secret Service with save/load/delete.
-- `config show` with masking and `config check`.
-- Clear errors for unavailable/unlocked keyring.
-
-Tests:
-
-- Table-driven validation and `.env` parsing (quotes, comments, CRLF, invalid
-  lines, missing required keys, secret values never echoed).
-- In-memory store round-trip and delete.
-- Keyring adapter tests using `keyring.MockInit()`.
-- `config show` masks the access key and contains no secret key bytes.
-- Folder default `s3s-share` and normalization/rejection cases.
-
-Commit: `feat(config): store S3 settings in Secret Service`.
-
-### Stage 2 — S3 storage core
-
-Scope:
-
-- AWS SDK client with base endpoint, static credentials, region, path-style
-  addressing, and timeouts.
-- Ensure-folder marker creation.
-- Upload, paginated list, and delete operations.
-- Public-link builder with correct percent encoding.
-
-Tests:
-
-- httptest S3 handler verifies path-style URLs, auth header presence, marker
-  creation, pagination, and delete key.
-- Link builder tests for spaces, Cyrillic names, `#`, `?`, and nested prefixes.
-- Ensure-folder skips marker creation when the prefix is non-empty.
-- List excludes folder markers and sorts deterministically.
-- Context cancellation is propagated.
-
-Commit: `feat(s3): add bucket operations and link builder`.
-
-### Stage 3 — Upload command
-
-Scope:
-
-- `upload <file>` with existence/size checks, basename handling, collision guard,
-  `--overwrite`, multipart upload, progress on stderr, public link on stdout,
-  and clipboard copy with warning fallback.
-
-Tests:
-
-- Fake storage captures key, size, content type, and progress reads.
-- Progress renderer renders to stderr, not stdout, and reaches 100%.
-- Collision without `--overwrite` fails without writing.
-- Clipboard success and failure paths use an injected runner.
-- Missing file, directory input, and unreadable file errors.
-- Secret values never appear in output.
-
-Commit: `feat(upload): upload files with progress and clipboard link`.
-
-### Stage 4 — List command
-
-Scope:
-
-- `list` table with number, name, human-readable size, modification time, total
-  count, and total size. Empty-folder message.
-
-Tests:
-
-- Golden/table tests for formatting and alignment.
-- Count/total calculations use only folder objects.
-- Empty list and large sizes.
-- Storage error produces non-zero exit and stderr diagnostic.
-
-Commit: `feat(list): show shared folder contents and totals`.
-
-### Stage 5 — Interactive delete command
-
-Scope:
-
-- `delete [number|name]`; no argument shows the numbered list and prompts.
-- Exact-match selection by number or name, ambiguity handling, cancellation on
-  empty input, confirmation prompt, `--yes`, and post-delete summary.
-
-Tests:
-
-- Index and name selection.
-- Confirmation `n`, empty, EOF, and `y` paths.
-- `--yes` bypasses the prompt but not selection.
-- Invalid index, unknown name, traversal attempt, and storage failure.
-- Nothing is deleted without confirmation or explicit `--yes`.
-
-Commit: `feat(delete): add confirmed object deletion`.
-
-### Stage 6 — Installer and uninstaller
-
-Scope:
-
-- `install --from-env <path>`: validate config, save secret, copy current binary
-  atomically to `$HOME/.local/bin/s3s`, PATH hint, idempotency.
-- `uninstall [--yes]`: confirmation, managed-file safety check, secret deletion,
-  idempotency.
-- Rollback on partial failure.
-
-Tests:
-
-- Install into a temporary HOME with a fake executable and in-memory store.
-- Reinstall is idempotent; executable mode is `0755`.
-- Failed secret save rolls back the copied binary and vice versa.
-- Uninstall removes only the managed file and config; unrelated files remain.
-- Confirmation and `--yes` behavior.
-- No shell profile is modified.
-
-Commit: `feat(install): add self-install and uninstall commands`.
-
-### Stage 7 — Documentation and end-to-end hardening
-
-Scope:
-
-- English README: prerequisites (Secret Service, clipboard utility), build,
-  install, usage, security model, troubleshooting, and uninstall.
-- Opt-in E2E test behind `S3S_E2E=1` using `.env`, a unique prefix, and cleanup.
-- Final manual acceptance run against the real endpoint: install, upload, copy
-  link, list, delete, uninstall.
-- Fix any defects found, each as its own commit.
-
-Tests:
-
-- All quality gates.
-- E2E test skipped by default and passing when `S3S_E2E=1`.
-- Documentation commands are copy-paste accurate.
-
-Commits:
-
-- `docs: add English user guide and security notes`
-- `test(e2e): add opt-in S3 end-to-end coverage`
-- Separate `fix(...)` commits for defects found during acceptance.
+Numbering in `DEV_PLAN.md` is authoritative; this list is only an overview. Do
+not mark a stage complete without its tests and a commit.
 
 ## Definition of done
 
 The project is done when:
 
-- A new user can build the binary and run `s3s install --from-env .env`.
-- Credentials are stored in Secret Service and are absent from disk and process
-  arguments.
+- A new user can build the binary and run `s3s setup`.
+- Setup collects all six settings, hides the secret, and warns before replacing
+  existing credentials.
+- `s3s install --from-env .env` stores credentials in Secret Service and
+  installs one executable in `~/.local/bin`.
+- Credentials are absent from disk and process arguments.
 - `s3s upload`, `s3s list`, and `s3s delete` work against the configured bucket.
 - The uploaded link is printed and copied to the clipboard when a clipboard
   tool is available.
