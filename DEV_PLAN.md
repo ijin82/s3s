@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 7 of 9 stages complete.
+Progress: 8 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -236,35 +236,35 @@ Commit: `feat(delete): add confirmed object deletion`.
 
 ## Stage 7 — Installer and uninstaller
 
-Status: not started.
+Status: complete.
 
-- [ ] Implement `s3s install [--from-env <path>]`.
-- [ ] Implement `s3s uninstall [--yes]`.
-- [ ] Resolve the target as `$HOME/.local/bin/s3s`, mode `0755`.
-- [ ] Copy the running executable atomically through a temporary file and
+- [x] Implement `s3s install [--from-env <path>]`.
+- [x] Implement `s3s uninstall [--yes]`.
+- [x] Resolve the target as `$HOME/.local/bin/s3s`, mode `0755`.
+- [x] Copy the running executable atomically through a temporary file and
   rename.
-- [ ] Skip copying when the running executable is already the target.
-- [ ] Import `.env` during `install --from-env`.
-- [ ] If a configuration already exists, warn and confirm before replacing it,
+- [x] Skip copying when the running executable is already the target.
+- [x] Import `.env` during `install --from-env`.
+- [x] If a configuration already exists, warn and confirm before replacing it,
   matching the setup replacement rules.
-- [ ] Print a PATH hint when `~/.local/bin` is not in `PATH`.
-- [ ] Do not edit shell profiles or install system services.
-- [ ] Roll back a partially completed install on failure.
-- [ ] Confirm before uninstall unless `--yes` is given.
-- [ ] Remove only the managed executable and the managed keyring entry.
-- [ ] Make both commands idempotent.
+- [x] Print a PATH hint when `~/.local/bin` is not in `PATH`.
+- [x] Do not edit shell profiles or install system services.
+- [x] Roll back a partially completed install on failure.
+- [x] Confirm before uninstall unless `--yes` is given.
+- [x] Remove only the managed executable and the managed keyring entry.
+- [x] Make both commands idempotent.
 
 Tests:
 
-- [ ] Install into a temporary HOME with a fake executable and in-memory store.
-- [ ] Reinstall is idempotent and leaves mode `0755`.
-- [ ] Secret-save failure rolls back the copied binary.
-- [ ] Binary-copy failure restores or preserves the previous configuration.
-- [ ] `--from-env` replacement warns before overwriting existing credentials.
-- [ ] Uninstall removes only the managed file and keyring item; unrelated files
+- [x] Install into a temporary HOME with a fake executable and in-memory store.
+- [x] Reinstall is idempotent and leaves mode `0755`.
+- [x] Secret-save failure leaves no installed binary or partial credentials.
+- [x] Binary-copy failure restores or preserves the previous configuration.
+- [x] `--from-env` replacement warns before overwriting existing credentials.
+- [x] Uninstall removes only the managed file and keyring item; unrelated files
   remain.
-- [ ] Confirmation and `--yes` behavior.
-- [ ] No shell profile is modified.
+- [x] Confirmation and `--yes` behavior.
+- [x] No shell profile is modified.
 
 Acceptance: one command installs a working single-file application and one
 command removes it without leftovers.

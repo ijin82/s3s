@@ -567,3 +567,132 @@ func TestDeleteCommandUsageAndErrors(t *testing.T) {
 		t.Fatalf("delete error: code=%d stderr=%q", code, stderr.String())
 	}
 }
+
+func writeCLIEnv(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), ".env")
+	content := "S3_URL=https://s3.example.com\nS3_BUCKET=bucket\nS3_ACCESS_KEY=ACCESS1234\nS3_SECRET_ACCESS_KEY=SECRET\nS3_REGION=ru-1\nS3_SHARE_FOLDER=s3s-share\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func installFixture(t *testing.T) (string, string, *setupStore) {
+	t.Helper()
+	home := t.TempDir()
+	source := filepath.Join(home, "source")
+	if err := os.WriteFile(source, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return home, source, &setupStore{}
+}
+
+func TestInstallCommandFromEnv(t *testing.T) {
+	home, source, store := installFixture(t)
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"install", "--from-env", writeCLIEnv(t)}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:          store,
+		HomeDir:        home,
+		ExecutablePath: source,
+		PathEnv:        "/usr/bin",
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	target := filepath.Join(home, ".local", "bin", "s3s")
+	if _, err := os.Stat(target); err != nil {
+		t.Fatalf("target not installed: %v", err)
+	}
+	if !store.saved {
+		t.Fatal("credentials were not stored")
+	}
+	if !strings.Contains(stdout.String(), "Installed s3s") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestInstallCommandSetup(t *testing.T) {
+	home, source, store := installFixture(t)
+	p := &setupPrompter{
+		lines:    []string{"https://s3.example.com", "bucket", "ACCESS1234", "ru-1", ""},
+		secrets:  []string{"SECRET"},
+		confirms: []bool{true},
+	}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"install"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:          store,
+		HomeDir:        home,
+		ExecutablePath: source,
+		PathEnv:        "/usr/bin",
+		Prompter:       p,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if !store.saved {
+		t.Fatal("credentials were not stored")
+	}
+}
+
+func TestUninstallCommand(t *testing.T) {
+	home, source, store := installFixture(t)
+	target := filepath.Join(home, ".local", "bin", "s3s")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store.cfg = config.Config{
+		Endpoint: "https://s3.example.com", Bucket: "bucket", AccessKey: "A",
+		SecretAccessKey: "S", Region: "ru-1", ShareFolder: "s3s-share",
+	}
+	store.saved = true
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"uninstall", "--yes"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:          store,
+		HomeDir:        home,
+		ExecutablePath: source,
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("target still exists: %v", err)
+	}
+	if store.saved {
+		t.Fatal("credentials were not removed")
+	}
+}
+
+func TestInstallUninstallUsageAndErrors(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{
+		{[]string{"install", "extra"}, 2},
+		{[]string{"install", "-h"}, 0},
+		{[]string{"uninstall", "extra"}, 2},
+		{[]string{"uninstall", "-h"}, 0},
+	} {
+		var stderr bytes.Buffer
+		code := Run(context.Background(), tc.args, Deps{Stdout: io.Discard, Stderr: &stderr})
+		if code != tc.code {
+			t.Errorf("args %v: code = %d, want %d (stderr=%q)", tc.args, code, tc.code, stderr.String())
+		}
+	}
+
+	home, source, store := installFixture(t)
+	var stderr bytes.Buffer
+	code := Run(context.Background(), []string{"install", "--from-env", filepath.Join(home, "missing")}, Deps{
+		Stdout: io.Discard, Stderr: &stderr,
+		Store: store, HomeDir: home, ExecutablePath: source,
+	})
+	if code != 1 || !strings.Contains(stderr.String(), "load") {
+		t.Fatalf("missing env: code=%d stderr=%q", code, stderr.String())
+	}
+}

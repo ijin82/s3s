@@ -26,5 +26,6 @@ func main() {
 		NewStorage: func(cfg config.Config) (s3.Storage, error) { return s3.New(cfg) },
 		Clipboard:  clipboard.New(),
 		StderrTTY:  ui.IsTerminal(os.Stderr),
+		PathEnv:    os.Getenv("PATH"),
 	}))
 }

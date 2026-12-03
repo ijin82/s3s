@@ -17,14 +17,17 @@ import (
 // Deps contains the process dependencies used by the CLI. Tests replace the
 // streams with buffers and the execution hooks with fakes.
 type Deps struct {
-	Stdout     io.Writer
-	Stderr     io.Writer
-	Stdin      io.Reader
-	Store      config.Store
-	Prompter   ui.Prompter
-	NewStorage func(config.Config) (s3.Storage, error)
-	Clipboard  app.Clipboard
-	StderrTTY  bool
+	Stdout         io.Writer
+	Stderr         io.Writer
+	Stdin          io.Reader
+	Store          config.Store
+	Prompter       ui.Prompter
+	NewStorage     func(config.Config) (s3.Storage, error)
+	Clipboard      app.Clipboard
+	StderrTTY      bool
+	HomeDir        string
+	ExecutablePath string
+	PathEnv        string
 }
 
 // Run executes one command and returns the process exit code.
@@ -53,6 +56,10 @@ func Run(ctx context.Context, args []string, deps Deps) int {
 		return runList(ctx, args[1:], deps)
 	case "delete":
 		return runDelete(ctx, args[1:], deps)
+	case "install":
+		return runInstall(ctx, args[1:], deps)
+	case "uninstall":
+		return runUninstall(ctx, args[1:], deps)
 	default:
 		fmt.Fprintf(deps.Stderr, "s3s: unknown command %q\n\n", args[0])
 		printUsage(deps.Stderr)
@@ -78,6 +85,8 @@ Commands:
   upload     Upload a file and print its public link
   list       Show files in the share folder
   delete     Delete a file after confirmation
+  install    Install the executable and configure credentials
+  uninstall  Remove the executable and stored credentials
   config     Inspect the stored configuration
   version    Print the application version
   help       Print this help
@@ -300,6 +309,96 @@ func runDelete(ctx context.Context, args []string, deps Deps) int {
 			return 1
 		}
 		fmt.Fprintf(deps.Stderr, "s3s: delete failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runInstall(ctx context.Context, args []string, deps Deps) int {
+	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	envPath := fs.String("from-env", "", "import credentials from a .env file")
+	fs.Usage = func() {
+		fmt.Fprintln(deps.Stderr, "Usage: s3s install [--from-env <path>]")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fs.Usage()
+		return 2
+	}
+	if deps.Store == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: configuration store is not available")
+		return 1
+	}
+	prompter := deps.Prompter
+	if prompter == nil {
+		prompter = ui.NewTerminal(deps.Stdin, deps.Stdout)
+	}
+	installer := app.Installer{
+		Store:          deps.Store,
+		Prompter:       prompter,
+		Out:            deps.Stdout,
+		ErrOut:         deps.Stderr,
+		HomeDir:        deps.HomeDir,
+		ExecutablePath: deps.ExecutablePath,
+		PathEnv:        deps.PathEnv,
+	}
+	if err := installer.Install(ctx, *envPath); err != nil {
+		if errors.Is(err, ui.ErrCanceled) {
+			fmt.Fprintln(deps.Stderr, "s3s: install canceled")
+			return 1
+		}
+		fmt.Fprintf(deps.Stderr, "s3s: install failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runUninstall(ctx context.Context, args []string, deps Deps) int {
+	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	yes := fs.Bool("yes", false, "remove without an interactive confirmation")
+	fs.Usage = func() {
+		fmt.Fprintln(deps.Stderr, "Usage: s3s uninstall [--yes]")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fs.Usage()
+		return 2
+	}
+	if deps.Store == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: configuration store is not available")
+		return 1
+	}
+	prompter := deps.Prompter
+	if prompter == nil {
+		prompter = ui.NewTerminal(deps.Stdin, deps.Stdout)
+	}
+	installer := app.Installer{
+		Store:          deps.Store,
+		Prompter:       prompter,
+		Out:            deps.Stdout,
+		ErrOut:         deps.Stderr,
+		HomeDir:        deps.HomeDir,
+		ExecutablePath: deps.ExecutablePath,
+		PathEnv:        deps.PathEnv,
+	}
+	if err := installer.Uninstall(ctx, *yes); err != nil {
+		if errors.Is(err, ui.ErrCanceled) {
+			fmt.Fprintln(deps.Stderr, "s3s: uninstall canceled")
+			return 1
+		}
+		fmt.Fprintf(deps.Stderr, "s3s: uninstall failed: %v\n", err)
 		return 1
 	}
 	return 0
