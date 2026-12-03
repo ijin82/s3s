@@ -1,5 +1,5 @@
 APP := s3s
-VERSION ?= dev
+VERSION ?= 1.0.0
 CGO_ENABLED ?= 0
 LDFLAGS := -s -w -X s3s/internal/buildinfo.Version=$(VERSION)
 

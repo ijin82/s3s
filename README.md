@@ -9,6 +9,8 @@ The application is a single Go executable installed at `~/.local/bin/s3s`.
 Credentials are stored in the Linux Secret Service (GNOME Keyring), not in a
 plaintext configuration file.
 
+Current release: **1.0.0**.
+
 ## Features
 
 - Interactive `s3s setup` wizard for all S3 settings.

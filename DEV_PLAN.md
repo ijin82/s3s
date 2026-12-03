@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: complete.
-Progress: 11 of 12 stages complete.
+Progress: 12 of 12 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -368,20 +368,20 @@ Commit: `feat(link): retrieve public links for existing files`.
 
 ## Stage 11 — Version 1.0.0 release
 
-Status: in progress.
+Status: complete.
 
-- [ ] Set the default build version to `1.0.0` in `buildinfo`.
-- [ ] Set the Makefile default `VERSION` to `1.0.0`.
-- [ ] Build and install the 1.0.0 binary.
-- [ ] Verify `s3s version` reports `1.0.0`.
-- [ ] Run the real-bucket link retrieval acceptance test.
-- [ ] Create the `v1.0.0` git tag.
+- [x] Set the default build version to `1.0.0` in `buildinfo`.
+- [x] Set the Makefile default `VERSION` to `1.0.0`.
+- [x] Build and install the 1.0.0 binary.
+- [x] Verify `s3s version` reports `1.0.0`.
+- [x] Run the real-bucket link retrieval acceptance test.
+- [x] Create the `v1.0.0` git tag.
 
 Tests:
 
-- [ ] The version test asserts `1.0.0`.
-- [ ] All quality gates pass.
-- [ ] Installed binary reports `1.0.0`.
+- [x] The version test asserts `1.0.0`.
+- [x] All quality gates pass.
+- [x] Installed binary reports `1.0.0`.
 
 Commit: `chore(release): set version 1.0.0`.
 
@@ -415,3 +415,5 @@ Commit: `chore(release): set version 1.0.0`.
   clipboard helper hang and duplicate final progress line.
 - 2026-12-03: Hardened prompt handling when stdin/stdout are nil.
 - 2026-12-03: Added command aliases and the bare-file upload shortcut.
+- 2026-12-03: Added public link retrieval for existing files.
+- 2026-12-03: Released version 1.0.0.
