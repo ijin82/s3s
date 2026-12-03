@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
 Status: planning complete, implementation in progress.
-Progress: 5 of 9 stages complete.
+Progress: 6 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -185,21 +185,21 @@ Commit: `feat(upload): upload files with progress and clipboard link`.
 
 ## Stage 5 — List command
 
-Status: not started.
+Status: complete.
 
-- [ ] Implement `s3s list`.
-- [ ] Show number, name, human-readable size, and modification time.
-- [ ] Show total file count and total size.
-- [ ] Show a clear empty-folder message.
-- [ ] Keep numbering stable by sorting names.
-- [ ] Never list the folder marker.
+- [x] Implement `s3s list`.
+- [x] Show number, name, human-readable size, and modification time.
+- [x] Show total file count and total size.
+- [x] Show a clear empty-folder message.
+- [x] Keep numbering stable by sorting names.
+- [x] Never list the folder marker.
 
 Tests:
 
-- [ ] Formatting and alignment table tests.
-- [ ] Count and total calculations.
-- [ ] Empty list and large sizes.
-- [ ] Storage error exits non-zero and writes to stderr.
+- [x] Formatting and alignment table tests.
+- [x] Count and total calculations.
+- [x] Empty list and large sizes.
+- [x] Storage error exits non-zero and writes to stderr.
 
 Acceptance: a user can see what is currently shared and how much space it
 uses.

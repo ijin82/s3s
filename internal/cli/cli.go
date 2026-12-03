@@ -49,6 +49,8 @@ func Run(ctx context.Context, args []string, deps Deps) int {
 		return runSetup(ctx, deps)
 	case "upload":
 		return runUpload(ctx, args[1:], deps)
+	case "list":
+		return runList(ctx, args[1:], deps)
 	default:
 		fmt.Fprintf(deps.Stderr, "s3s: unknown command %q\n\n", args[0])
 		printUsage(deps.Stderr)
@@ -72,6 +74,7 @@ func printUsage(w io.Writer) {
 Commands:
   setup      Configure S3 credentials interactively
   upload     Upload a file and print its public link
+  list       Show files in the share folder
   config     Inspect the stored configuration
   version    Print the application version
   help       Print this help
@@ -193,6 +196,47 @@ func runUpload(ctx context.Context, args []string, deps Deps) int {
 	}
 	if err := svc.Run(ctx, fs.Arg(0), *overwrite); err != nil {
 		fmt.Fprintf(deps.Stderr, "s3s: upload failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runList(ctx context.Context, args []string, deps Deps) int {
+	fs := flag.NewFlagSet("list", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(deps.Stderr, "Usage: s3s list")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fs.Usage()
+		return 2
+	}
+	if deps.Store == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: configuration store is not available")
+		return 1
+	}
+	cfg, err := deps.Store.Load(ctx)
+	if err != nil {
+		return printStoreError(deps, err)
+	}
+	if deps.NewStorage == nil {
+		fmt.Fprintln(deps.Stderr, "s3s: storage is not available")
+		return 1
+	}
+	storage, err := deps.NewStorage(cfg)
+	if err != nil {
+		fmt.Fprintf(deps.Stderr, "s3s: %v\n", err)
+		return 1
+	}
+	svc := app.List{Config: cfg, Storage: storage, Out: deps.Stdout}
+	if err := svc.Run(ctx); err != nil {
+		fmt.Fprintf(deps.Stderr, "s3s: list failed: %v\n", err)
 		return 1
 	}
 	return 0

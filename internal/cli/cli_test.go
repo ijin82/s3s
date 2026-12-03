@@ -278,6 +278,8 @@ type cliStorage struct {
 	uploads   int
 	fail      error
 	ensureErr error
+	listErr   error
+	objects   []s3.Object
 }
 
 func (s *cliStorage) EnsureFolder(context.Context, string) error { return s.ensureErr }
@@ -294,9 +296,11 @@ func (s *cliStorage) Upload(_ context.Context, key string, r io.Reader, _ int64,
 	s.uploads++
 	return nil
 }
-func (s *cliStorage) List(context.Context, string) ([]s3.Object, error) { return nil, nil }
-func (s *cliStorage) Delete(context.Context, string) error              { return nil }
-func (s *cliStorage) Exists(context.Context, string) (bool, error)      { return s.exists, nil }
+func (s *cliStorage) List(context.Context, string) ([]s3.Object, error) {
+	return s.objects, s.listErr
+}
+func (s *cliStorage) Delete(context.Context, string) error         { return nil }
+func (s *cliStorage) Exists(context.Context, string) (bool, error) { return s.exists, nil }
 
 type cliClipboard struct {
 	text string
@@ -420,5 +424,43 @@ func TestUploadCommandConfigAndStorageErrors(t *testing.T) {
 	})
 	if code != 1 || !strings.Contains(stderr.String(), "storage is not available") {
 		t.Fatalf("nil storage: code=%d stderr=%q", code, stderr.String())
+	}
+}
+
+func TestListCommand(t *testing.T) {
+	storage := &cliStorage{objects: []s3.Object{
+		{Key: "s3s-share/a.txt", Size: 5},
+	}}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"list"}, Deps{
+		Stdout: &stdout, Stderr: &stderr,
+		Store:      uploadStore(),
+		NewStorage: func(config.Config) (s3.Storage, error) { return storage, nil },
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "a.txt") || !strings.Contains(stdout.String(), "Total: 1 file") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if stderr.String() != "" {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestListCommandErrors(t *testing.T) {
+	var stderr bytes.Buffer
+	deps := Deps{Stdout: io.Discard, Stderr: &stderr, Store: uploadStore()}
+	if code := Run(context.Background(), []string{"list", "extra"}, deps); code != 2 {
+		t.Fatalf("extra arg code = %d, want 2", code)
+	}
+	stderr.Reset()
+	if code := Run(context.Background(), []string{"list"}, deps); code != 1 || !strings.Contains(stderr.String(), "storage is not available") {
+		t.Fatalf("nil storage: code=%d stderr=%q", code, stderr.String())
+	}
+	stderr.Reset()
+	deps.NewStorage = func(config.Config) (s3.Storage, error) { return &cliStorage{listErr: errors.New("list broke")}, nil }
+	if code := Run(context.Background(), []string{"list"}, deps); code != 1 || !strings.Contains(stderr.String(), "list broke") {
+		t.Fatalf("list error: code=%d stderr=%q", code, stderr.String())
 	}
 }
