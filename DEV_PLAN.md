@@ -1,7 +1,7 @@
 # Development Plan — s3s
 
-Status: planning complete, implementation not started.
-Progress: 0 of 9 stages complete.
+Status: planning complete, implementation in progress.
+Progress: 1 of 9 stages complete.
 Last updated: 2026-12-03.
 
 This file is the canonical source of truth for implementation status. Check a
@@ -22,20 +22,20 @@ Legend: `[ ]` not done, `[x]` implemented and tested.
 
 ## Stage 0 — Repository and CLI skeleton
 
-Status: not started.
+Status: complete.
 
-- [ ] Initialize the Go module and the directory layout from `AGENTS.md`.
-- [ ] Add `Makefile` targets: `build`, `test`, `test-race`, `vet`, `fmt`.
-- [ ] Add `cmd/s3s` and `internal/cli` with explicit exit-code handling.
-- [ ] Implement `s3s version` and `s3s help`.
-- [ ] Implement unknown-command diagnostics.
-- [ ] Ensure stdout is reserved for command output and stderr for diagnostics.
+- [x] Initialize the Go module and the directory layout from `AGENTS.md`.
+- [x] Add `Makefile` targets: `build`, `test`, `test-race`, `vet`, `fmt`.
+- [x] Add `cmd/s3s` and `internal/cli` with explicit exit-code handling.
+- [x] Implement `s3s version` and `s3s help`.
+- [x] Implement unknown-command diagnostics.
+- [x] Ensure stdout is reserved for command output and stderr for diagnostics.
 
 Tests:
 
-- [ ] `version` writes to stdout and exits 0.
-- [ ] Unknown command writes to stderr and exits non-zero.
-- [ ] `gofmt -l .`, `go vet ./...`, `go test ./...` pass.
+- [x] `version` writes to stdout and exits 0.
+- [x] Unknown command writes to stderr and exits non-zero.
+- [x] `gofmt -l .`, `go vet ./...`, `go test ./...` pass.
 
 Acceptance: binary builds and the CLI contract is testable without S3 or a
 keyring.
